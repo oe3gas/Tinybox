@@ -45,6 +45,7 @@ function buildOta() {
   const tools = el("div", "ota-tools");
   tools.append(otaBtn("Ping", "sm", () => otaPost("ping"), "Tests the way to the OTA bot: heard on RF or via the internet"),
                otaBtn("Refresh ops (CQ)", "sm", () => otaPost("cq"), "Asks the bot which ops are on the air"),
+               otaBtn("Send position now", "sm", () => otaPost("beacon"), "One position report now (at most every 20 s)"),
                otaBtn("Back", "sm", () => setView(backView())));
   head.append(tt, tools);
   const ping = el("div", "ota-ping hidden");
@@ -75,9 +76,11 @@ function buildOta() {
   chaseForm.append(cl, ci, cg, cb);
   chaseForm.onsubmit = (e) => { e.preventDefault(); otaChase(ci.value, cg.value); };
   ops.append(oh, ol, chaseForm);
-  // the chase
+  // the chases (CR149: one per host) and the stations worked
   const ch = el("section", "ota-card hidden");
   ch.id = "ota-chase";
+  const wk = el("section", "ota-card hidden");
+  wk.id = "ota-worked";
   // my op
   const my = el("section", "ota-card");
   const mh = el("div", "ota-ch");
@@ -99,6 +102,9 @@ function buildOta() {
                                ["stay", "Stay +30 min", "Up to 120 minutes in all"], ["done", "Done", "Ends your op"]]) {
     hbtns.append(otaBtn(label, "sm", () => otaPost(a), t));
   }
+  const hpos = otaBtn("Send position now", "sm", () => otaPost("beacon"), "If OTA did not hear the report after Host");
+  hpos.dataset.always = "1";
+  hbtns.append(hpos);
   const qf = el("form", "ota-form");
   qf.autocomplete = "off";
   const ql = el("label", "small", "QSL to");
@@ -113,7 +119,7 @@ function buildOta() {
   qf.append(ql, qi, qt, qb);
   qf.onsubmit = (e) => { e.preventDefault(); otaPost("qsl", qi.value, qt.value).then((ok) => { if (ok) qi.value = ""; }); };
   my.append(mh, hf, hbtns, qf);
-  left.append(ops, ch, my);
+  left.append(ops, ch, wk, my);
 
   const right = el("div", "ota-col");
   const conv = el("section", "ota-card ota-conv");
@@ -218,55 +224,80 @@ function renderOta() {
   m.textContent = showMsg ? otaMsg : "";
   // ops
   $("ota-ops-at").textContent = o.ops_at ? "from CQ · " + otaTime(o.ops_at) : "press Refresh ops (CQ)";
-  const chasing = o.chase && !["qsl", "timeout"].includes(o.chase.state) ? o.chase.call : "";
+  const base = (c) => c.split("-")[0];
+  const chasing = new Set(o.chases.filter((c) => c.state !== "timeout").map((c) => base(c.call)));
+  const worked = new Set(o.worked.map((w) => base(w.call)));
   const rows = o.ops.map((c) => {
-    const r = el("div", "ota-op" + (c === chasing ? " on" : ""));
+    const on = chasing.has(base(c)), done = worked.has(base(c));
+    const r = el("div", "ota-op" + (on ? " on" : ""));
     r.append(el("b", "mono", c));
-    if (c === chasing) r.append(el("span", "ota-tag", "chasing"));
+    if (on) r.append(el("span", "ota-tag", "chasing"));
+    else if (done) r.append(el("span", "ota-tag ota-ok", "worked ✓"));
     else r.append(otaBtn("Chase", "primary sm", () => otaChase(c, $("ota-chase-text").value), `Chase ${c}`));
     return r;
   });
   if (!rows.length) rows.push(el("p", "small muted pad", o.ops_note || (o.ops_at ? "No ops on the air." : "Not asked yet.")));
   $("ota-ops").replaceChildren(...rows);
-  // the chase
+  // the chases, one block per host (CR149)
   const cs = $("ota-chase");
-  cs.classList.toggle("hidden", !o.chase);
-  if (o.chase) {
-    const c = o.chase;
+  cs.classList.toggle("hidden", !o.chases.length);
+  if (o.chases.length) {
     const h = el("div", "ota-ch");
-    h.append(el("h3", "", "Chasing " + c.call));
-    const right = el("span", "ota-row");
-    right.append(otaBtn("Send position now", "sm", () => otaPost("beacon"), "One position report, if the automatic one was not heard"),
-                 otaBtn("Close", "sm", () => otaPost("cancel")));
-    h.append(right);
-    const steps = el("div", "ota-steps");
-    const st = c.state;
-    const order = { requested: 1, beacon: 2, chasing: 3, qsl: 4, timeout: 0 };
-    const n = order[st] || 0;
-    const step = (i, title, text) => {
-      const d = el("div", "ota-step" + (n > i ? " done" : n === i ? " now" : ""));
-      d.append(el("b", "", `${i} · ${title}`), el("span", "", text));
-      return d;
-    };
-    steps.append(step(1, "CHASE sent", st === "requested" ? `waiting for OTA · ${c.left} s` : "acknowledged by OTA"),
-                 step(2, "Position report", st === "beacon" ? `sent · OTA must hear it within ${Math.floor(c.left / 60)}:${String(c.left % 60).padStart(2, "0")}`
-                   : n > 2 ? "heard by OTA" : "sent when OTA asks"),
-                 step(3, "Waiting for QSL", st === "qsl" ? "QSL received" : `the host confirms${c.grid ? " · " + c.grid : ""}`));
-    const kids = [h, steps];
-    if (st === "timeout") kids.push(el("p", "hint", "No answer in time - try Chase again, or check the way with Ping."));
-    if (c.qsl) kids.push(el("p", "mono ota-qsl", c.qsl));
-    if (c.link) {
-      const a = el("a", "small", c.link.replace("https://", ""));
-      a.href = c.link; a.target = "_blank"; a.rel = "noopener";
-      kids.push(a);
+    h.append(el("h3", "", o.chases.length > 1 ? `Chasing (${o.chases.length})` : "Chasing"),
+             el("span", "small muted", "each host sends the QSL by hand"));
+    const kids = [h];
+    const order = { requested: 1, beacon: 2, chasing: 3, timeout: 0 };
+    for (const c of o.chases) {
+      const box = el("div", "ota-chase");
+      const top = el("div", "ota-ch");
+      top.append(el("b", "mono", c.call + (c.grid ? " · " + c.grid : "")));
+      top.append(otaBtn("Close", "sm", () => otaPost("cancel", c.call), `Stop showing the chase of ${c.call}`));
+      const n = order[c.state] || 0;
+      const step = (i, title, text) => {
+        const d = el("div", "ota-step" + (n > i ? " done" : n === i ? " now" : ""));
+        d.append(el("b", "", `${i} · ${title}`), el("span", "", text));
+        return d;
+      };
+      const steps = el("div", "ota-steps");
+      steps.append(step(1, "CHASE sent", c.state === "requested" ? `waiting for OTA · ${c.left} s` : n ? "acknowledged by OTA" : "-"),
+                   step(2, "Position report", c.state === "beacon"
+                     ? `sent · OTA must hear it within ${Math.floor(c.left / 60)}:${String(c.left % 60).padStart(2, "0")}`
+                     : n > 2 ? "heard by OTA" : "sent when OTA asks"),
+                   step(3, "Waiting for QSL", n === 3 ? "the host confirms by hand - this can take a while" : "-"));
+      box.append(top, steps);
+      if (c.state === "timeout") box.append(el("p", "hint", "No answer in time - press Chase again, or check the way with Ping."));
+      if (c.link) {
+        const a = el("a", "small", c.link.replace("https://", ""));
+        a.href = c.link; a.target = "_blank"; a.rel = "noopener";
+        box.append(a);
+      }
+      kids.push(box);
     }
     cs.replaceChildren(...kids);
+  }
+  const wk = $("ota-worked");
+  wk.classList.toggle("hidden", !o.worked.length);
+  if (o.worked.length) {
+    const h = el("div", "ota-ch");
+    h.append(el("h3", "", `Worked (${o.worked.length})`), el("span", "small muted", "QSL received"));
+    const ul = el("ul", "ota-worked");
+    for (const w of o.worked) {
+      const li = el("li", "");
+      li.append(el("b", "mono", w.call), el("span", "small muted", " · " + otaTime(w.at) + " · "), el("span", "small", w.qsl));
+      if (w.link) {
+        const a = el("a", "small", " op ↗");
+        a.href = w.link; a.target = "_blank"; a.rel = "noopener";
+        li.append(a);
+      }
+      ul.append(li);
+    }
+    wk.replaceChildren(h, ul);
   }
   // my op
   const hs = o.host ? o.host.state : "";
   $("ota-host-st").textContent = { requested: "waiting for OTA", beacon: "position report sent", on_air: "on the air",
                                    done: "op complete", timeout: "no answer in time" }[hs] || "not on the air";
-  for (const b of $("ota-host-btns").children) b.disabled = hs !== "on_air" && b.textContent !== "Info";
+  for (const b of $("ota-host-btns").children) b.disabled = hs !== "on_air" && b.textContent !== "Info" && !b.dataset.always;
   // conversation
   const ml = $("ota-msgs");
   const atEnd = ml.scrollTop + ml.clientHeight >= ml.scrollHeight - 20;

@@ -6195,3 +6195,22 @@ PTT); die Steuerkonsole zeigt das, der Client nicht. Die Version eines Original-
 - Lense: Nachrichten von/an OTA bekommen den Chip „APRS On The Air (aprsota.org)“.
 - Tests: `tests/test_aprsmsg.py`.
 
+## CR149 – APRS OTA: mehrere Jagden, QSL beim richtigen Host (✅ 19.12.2026, Client 2026.12.19.7)
+
+### Wunsch (OE3GAS, 19.12.2026)
+
+- Nach Chase DB1EPO-5 und dann Chase DL7PJ-15 zeigte die Karte „Chasing DL7PJ-15“ „QSL received“
+  mit dem QSL von DB1EPO-5: Der Client kannte nur eine Jagd und prüfte nicht, von wem das QSL kam.
+- „Send position now“ jederzeit (auch nach Host), nicht nur während einer Jagd.
+
+### Umsetzung
+
+- `tbclient/ota.py`: `chases` je Host (Rufzeichen, auch ohne SSID gefunden – der Bot findet einen
+  Op je Rufzeichen); Positionsanforderung „to chase X“, „Now chasing X“ und „DE X QSL“ gehen an die
+  Jagd von X. Jede Jagd ist einmal für die automatische Bake scharf; eine Bake von vor weniger als
+  60 s gilt auch für eine zweite Jagd. Ein QSL ohne Jagd (z. B. nach Neustart) wird trotzdem
+  festgehalten. `snapshot()`: `chases` (offen) und `worked` (QSL erhalten).
+- Oberfläche: Karte „Chasing“ mit einem Block je Host, Karte „Worked“, in „Ops on the air“ „chasing“
+  bzw. „worked ✓“; „Send position now“ oben und bei My op.
+- Tests: `tests/test_aprsmsg.py` (u. a. test_two_chases_qsl_goes_to_the_right_one).
+

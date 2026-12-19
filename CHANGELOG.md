@@ -2,6 +2,9 @@
 
 ## Unveröffentlicht
 
+- **Client: APRS OTA – mehrere Jagden gleichzeitig** (CR149, Client 2026.12.19.7): je Host ein Stand,
+  QSL und „Now chasing“ nach dem Rufzeichen zugeordnet (vorher landete das QSL eines früheren
+  Hosts in der aktuellen Jagd), Liste „Worked“, „Send position now“ jederzeit.
 - **Client: APRS-Nachrichten und APRS On The Air** (CR148, Client 2026.12.19.6): Nachrichten mit
   Nummer, Ack und Wiederholung (`prcore/aprsmsg.py`), Nachrichten an das eigene Rufzeichen werden
   bestätigt und angezeigt. Neue Ansicht *Station › APRS OTA* für aprsota.org: Ping, aktive Ops,

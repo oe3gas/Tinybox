@@ -1089,7 +1089,9 @@ iGate aus dem Internet) bestätigt er von selbst und zeigt sie unter *Station �
 2. **Refresh ops (CQ)** – listet die Hosts, die gerade on the air sind.
 3. **Chase** (in der Liste oder mit Rufzeichen) – schickt `CHASE <call> <Gruß>`. Fordert der Bot
    die Position an, sendet der Client **einmal** eine Positionsbake. „Now chasing …“ zeigt den
-   Link zum Op; das QSL des Hosts kommt als „DE … QSL …“.
+   Link zum Op; das QSL des Hosts kommt als „DE … QSL …“. Mehrere Jagden laufen gleichzeitig,
+   jede mit eigenem Stand; Hosts mit QSL stehen unter „Worked“. Das QSL schickt jeder Host von
+   Hand – bis dahin heißt es warten.
 4. **Host** – eigenen Op starten (Beschreibung, z. B. POTA-Referenz); danach **Chasers**,
    **QSL**, **Stay +30 min**, **Done**. Weitere Befehle (TIME, PLAN …) im Textfeld.
 

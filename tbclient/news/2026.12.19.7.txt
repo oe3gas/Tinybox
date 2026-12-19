@@ -1,0 +1,2 @@
+- APRS OTA: mehrere Jagden gleichzeitig, QSL je Host, Liste Worked (CR149)
+- Send position now jederzeit

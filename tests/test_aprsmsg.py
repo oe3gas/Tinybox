@@ -117,15 +117,46 @@ class OtaTests(unittest.TestCase):
         self.assertIsNone(self.ota.command("chase", "k7abc-6", "Hello from JN88"))
         self.assertTrue(self.sent[-1].startswith(b":OTA      :CHASE K7ABC-6 Hello from JN88{"))
         self.hear("Send a position report within 5 mins to chase K7ABC-6", 1)
-        self.assertEqual((self.beacons, self.ota.chase["state"]), (1, "beacon"))
+        self.assertEqual((self.beacons, self.ota.chases["K7ABC-6"]["state"]), (1, "beacon"))
         self.hear("Send a position report within 5 mins to chase K7ABC-6", 2)
         self.assertEqual(self.beacons, 1)                # once per press
         self.hear("Now chasing K7ABC-6 DN40fb. aprsota.org/K7ABC/ops/3", 3)
-        c = self.ota.chase
+        c = self.ota.chases["K7ABC-6"]
         self.assertEqual((c["state"], c["grid"], c["link"]),
                          ("chasing", "DN40fb", "https://aprsota.org/K7ABC/ops/3"))
         self.hear("DE K7ABC-6 QSL 73", 4)
-        self.assertEqual(self.ota.chase["state"], "qsl")
+        snap = self.ota.snapshot()
+        self.assertEqual((snap["chases"], [w["call"] for w in snap["worked"]]), ([], ["K7ABC-6"]))
+
+    def test_two_chases_qsl_goes_to_the_right_one(self):
+        """CR149: chase DB1EPO-5, then DL7PJ-15 - DB1EPO's QSL is DB1EPO's, not DL7PJ's."""
+        self.ota.command("chase", "DB1EPO-5")
+        self.hear("Send a position report within 5 mins to chase DB1EPO-5", 1)
+        self.clock.t += 120
+        self.ota.command("chase", "DL7PJ-15")
+        self.hear("Send a position report within 5 mins to chase DL7PJ-15", 2)
+        self.assertEqual(self.beacons, 2)                # 2 min apart: a new report
+        self.hear("Now chasing DB1EPO-5 JO31hg. aprsota.org/DB1EPO/ops/34", 3)
+        self.hear("Now chasing DL7PJ-15 JN39jv. aprsota.org/DL7PJ/ops/897", 4)
+        self.hear("DE DB1EPO-5 QSL tnx fer QSO 73", 5)
+        snap = self.ota.snapshot()
+        self.assertEqual([(c["call"], c["state"], c["link"]) for c in snap["chases"]],
+                         [("DL7PJ-15", "chasing", "https://aprsota.org/DL7PJ/ops/897")])
+        self.assertEqual([(w["call"], w["link"]) for w in snap["worked"]],
+                         [("DB1EPO-5", "https://aprsota.org/DB1EPO/ops/34")])
+
+    def test_second_chase_soon_shares_the_report(self):
+        self.ota.command("chase", "DB1EPO-5")
+        self.hear("Send a position report within 5 mins to chase DB1EPO-5", 1)
+        self.clock.t += 20
+        self.ota.command("chase", "DL7PJ")
+        self.hear("Send a position report within 5 mins to chase DL7PJ-15", 2)   # bot adds the SSID
+        self.assertEqual(self.beacons, 1)                # 20 s ago: the bot heard it already
+        self.assertEqual(self.ota.chases["DL7PJ"]["state"], "beacon")
+
+    def test_qsl_without_chase_is_kept(self):
+        self.hear("DE K7ABC-6 QSL 73", 1)
+        self.assertEqual([w["call"] for w in self.ota.snapshot()["worked"]], ["K7ABC-6"])
 
     def test_no_beacon_without_own_press(self):
         self.hear("Send a position report within 5 mins to chase K7ABC-6", 1)
@@ -139,16 +170,18 @@ class OtaTests(unittest.TestCase):
         self.assertEqual(self.beacons, 0)                # armed for host, not for chase
         self.hear("Send a position report within 5 mins to go on the air", 4)
         self.assertEqual((self.beacons, self.ota.host["state"]), (1, "beacon"))
+        self.assertEqual(self.ota.chases["K7ABC-6"]["state"], "requested")   # its window is over
         self.hear("OE3GAS-10 is on the air in JN88ep.", 5)
         self.assertEqual(self.ota.host["state"], "on_air")
 
     def test_link_only_to_aprsota(self):
         self.ota.command("chase", "K7ABC-6")
         self.hear("Now chasing K7ABC-6 DN40fb. evil.example/x aprsota.org/K7ABC/ops/3", 1)
-        self.assertEqual(self.ota.chase["link"], "https://aprsota.org/K7ABC/ops/3")
+        self.assertEqual(self.ota.chases["K7ABC-6"]["link"], "https://aprsota.org/K7ABC/ops/3")
+        self.clock.t += 61
         self.ota.command("chase", "K7ABC-6")
         self.hear("Now chasing K7ABC-6 DN40fb. evil.example/x", 2)
-        self.assertEqual(self.ota.chase["link"], "")
+        self.assertEqual(self.ota.chases["K7ABC-6"]["link"], "")
 
     def test_cq_list_and_limits(self):
         self.assertIsNone(self.ota.command("cq"))
@@ -170,7 +203,7 @@ class OtaTests(unittest.TestCase):
         self.ota.command("chase", "K7ABC-6")
         self.clock.t += ARM_SEC + 1
         self.assertTrue(self.ota.tick())
-        self.assertEqual(self.ota.chase["state"], "timeout")
+        self.assertEqual(self.ota.chases["K7ABC-6"]["state"], "timeout")
 
 
 class CoreTests(unittest.TestCase):

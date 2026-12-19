@@ -338,7 +338,8 @@ Station
 - APRS-Nachrichten (CR148): senden mit Nummer, Ack, Wiederholung; Nachrichten
   an das eigene Rufzeichen werden bestaetigt und unter Station > APRS OTA
   angezeigt. APRS On The Air (aprsota.org): Ping, aktive Ops (CQ), Chase mit
-  automatischer Positionsbake (nur nach eigenem Chase/Host), eigener Op mit
+  automatischer Positionsbake (nur nach eigenem Chase/Host), mehrere Jagden
+  gleichzeitig mit QSL je Host und Liste "Worked" (CR149), eigener Op mit
   Chasers/QSL/Stay/Done, Verlauf mit dem Bot. Abschnitt [aprs] in tbclient.conf.
 - UI-Frame aus dem Monitor ("Send UI" vor dem Filterfeld): ein UI-Frame an
   ein beliebiges Ziel (Standard CQ), optional ueber Digipeater, bis 1024 Byte.

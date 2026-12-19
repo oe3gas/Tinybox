@@ -48,10 +48,12 @@ class OtaSession:
         self.ops_at: float | None = None
         self.ops_note = ""
         self.ping: dict | None = None            # {"text", "rf", "at", "gate"}
-        self.chase: dict | None = None           # {"call", "state", "at", "until", "grid", "link", "qsl"}
+        # CR149: several chases at once, one per host: call -> {"call", "state", "at",
+        # "until", "grid", "link", "qsl", "qsl_at"}; state requested | beacon | chasing | qsl | timeout
+        self.chases: dict[str, dict] = {}
         self.host: dict | None = None            # {"state", "desc", "at", "until"}
         self.notes: list[dict] = []              # what the client did by itself (beacon)
-        self._armed: dict | None = None          # {"kind", "until"} after the own Host/Chase
+        self._armed: dict | None = None          # {"until"} after the own Host (chases: per chase)
         self._cq_at = 0.0
         self.beacon_at: float | None = None
 
@@ -74,23 +76,28 @@ class OtaSession:
                 return f"not a callsign: {arg or '(empty)'}"
             err = self._send("CHASE", f"CHASE {arg} {text}".strip(), now)
             if err is None:
-                self.chase = {"call": arg, "state": "requested", "at": now, "until": now + ARM_SEC,
-                              "grid": "", "link": "", "qsl": ""}
-                self._armed = {"kind": "chase", "until": now + ARM_SEC}
+                old = self._find(arg)
+                if old is not None:
+                    del self.chases[old]
+                self.chases[arg] = {"call": arg, "state": "requested", "at": now, "until": now + ARM_SEC,
+                                    "grid": "", "link": "", "qsl": "", "qsl_at": None, "armed": True}
+                if len(self.chases) > 40:            # forget the oldest
+                    del self.chases[min(self.chases, key=lambda c: self.chases[c]["at"])]
             return err
         if act == "host":
             err = self._send("HOST", f"HOST {text}".strip(), now)
             if err is None:
                 self.host = {"state": "requested", "desc": text, "at": now, "until": now + ARM_SEC}
-                self._armed = {"kind": "host", "until": now + ARM_SEC}
+                self._armed = {"until": now + ARM_SEC}
             return err
         if act == "qsl":
             if not _CALL.match(arg):
                 return f"not a callsign: {arg or '(empty)'}"
             return self._send("QSL", f"QSL {arg} {text}".strip(), now)
-        if act == "cancel":                      # forget the chase here (the bot times out)
-            self.chase = None
-            self._armed = None
+        if act == "cancel":                      # forget a chase here (the bot times out by itself)
+            key = self._find(arg)
+            if key is not None:
+                del self.chases[key]
             return None
         cmd = act.upper()
         if cmd in ("PING", "CQ", "CHASERS", "INFO", "TIME", "STAY", "DONE", "HELP"):
@@ -147,27 +154,42 @@ class OtaSession:
         if t.startswith("PONG"):
             self.ping = {"text": t, "rf": "heard on RF" in t, "at": now, "gate": m.gate}
         elif "position report within 5 min" in t:
-            armed = self._armed
-            kind = "host" if "go on the air" in t else "chase"
-            if armed and armed["kind"] == kind and now <= armed["until"]:
-                self._armed = None                   # once per press
-                if self._send_beacon(now, f"OTA asked for it after your {kind.capitalize()}") is None:
-                    if kind == "chase" and self.chase:
-                        self.chase["state"] = "beacon"
-                        self.chase["until"] = now + 300
-                    elif self.host:
+            if "go on the air" in t:
+                armed = self._armed
+                if armed and now <= armed["until"] and self.host:
+                    self._armed = None               # once per press
+                    if self._beacon_for(now, "your Host"):
                         self.host["state"] = "beacon"
                         self.host["until"] = now + 300
+            else:
+                m = re.search(r"to chase (\S+)", t)
+                key = self._find(m.group(1)) if m else None
+                c = self.chases.get(key) if key else None
+                if c and c.get("armed") and c["state"] == "requested" and now <= c["until"]:
+                    c["armed"] = False               # once per press
+                    if self._beacon_for(now, f"your Chase {c['call']}"):
+                        c["state"] = "beacon"
+                        c["until"] = now + 300
         elif t.startswith("Now chasing"):
-            if self.chase:
-                self.chase["state"] = "chasing"
-                g = re.match(r"Now chasing \S+ ([A-R]{2}[0-9]{2}(?:[a-x]{2})?)", t)
-                self.chase["grid"] = g.group(1) if g else ""
-                self.chase["link"] = self._link(t)
+            m = re.match(r"Now chasing (\S+)(?: ([A-R]{2}[0-9]{2}(?:[a-x]{2})?))?", t)
+            key = self._find(m.group(1).rstrip(".")) if m else None
+            if key:
+                c = self.chases[key]
+                if c["state"] != "qsl":
+                    c["state"] = "chasing"
+                c["grid"] = m.group(2) or c["grid"]
+                c["link"] = self._link(t) or c["link"]
         elif re.match(r"DE \S+ QSL", t):
-            if self.chase:
-                self.chase["state"] = "qsl"
-                self.chase["qsl"] = t
+            call = t.split()[1].upper()
+            if not _CALL.match(call):
+                return True
+            key = self._find(call)
+            if key is None:                          # a QSL without a chase here (restart): keep it
+                key = call
+                self.chases[key] = {"call": call, "state": "qsl", "at": now, "until": now, "grid": "",
+                                    "link": "", "qsl": "", "qsl_at": None, "armed": False}
+            c = self.chases[key]
+            c["state"], c["qsl"], c["qsl_at"] = "qsl", t, now
         elif " is on the air" in t:
             if self.host:
                 self.host["state"] = "on_air"
@@ -183,6 +205,30 @@ class OtaSession:
                 self.ops, self.ops_at, self.ops_note = calls, now, ""
         return True
 
+    def _find(self, call: str) -> str | None:
+        """The chase of this host: the same call, else the same call without SSID (the bot
+        finds one op per call, CHASE K7ABC = CHASE K7ABC-6)."""
+        call = call.upper()
+        if call in self.chases:
+            return call
+        base = call.split("-")[0]
+        same = [k for k in self.chases if k.split("-")[0] == base]
+        return max(same, key=lambda k: self.chases[k]["at"]) if same else None
+
+    def _beacon_for(self, now: float, why: str) -> bool:
+        """The position report the bot asked for. One sent less than a minute ago serves
+        for a second chase too (the bot only needs to hear it)."""
+        if self.beacon_at is not None and now - self.beacon_at < 60:
+            self.notes.append({"at": now, "text": f"position report of {self._hhmm(self.beacon_at)} "
+                                                  f"also serves for {why}"})
+            del self.notes[:-20]
+            return True
+        return self._send_beacon(now, f"OTA asked for it after {why}") is None
+
+    @staticmethod
+    def _hhmm(t: float) -> str:
+        return time.strftime("%H:%M", time.localtime(t))
+
     @staticmethod
     def _link(text: str) -> str:
         """Only a link to aprsota.org - never one from the text to elsewhere."""
@@ -195,7 +241,7 @@ class OtaSession:
         if self._armed and now > self._armed["until"]:
             self._armed = None
             changed = True
-        for st in (self.chase, self.host):
+        for st in [*self.chases.values(), self.host]:
             if st and st["state"] in ("requested", "beacon") and now > st["until"]:
                 st["state"] = "timeout"
                 changed = True
@@ -208,8 +254,12 @@ class OtaSession:
         conv += [{"way": "note", "text": n["text"], "at": n["at"]} for n in self.notes]
         conv.sort(key=lambda h: h["at"])
         others = [h for h in self.msg.history if h["call"] != BOT]
+        chases = sorted(self.chases.values(), key=lambda c: -c["at"])
         return {"ops": self.ops, "ops_at": self.ops_at, "ops_note": self.ops_note,
-                "ping": self.ping, "chase": self._left(self.chase, now),
+                "ping": self.ping,
+                "chases": [self._left(c, now) for c in chases if c["state"] != "qsl"],
+                "worked": [{"call": c["call"], "at": c["qsl_at"], "qsl": c["qsl"], "link": c["link"]}
+                           for c in sorted(chases, key=lambda c: -(c["qsl_at"] or 0)) if c["state"] == "qsl"],
                 "host": self._left(self.host, now), "conv": conv[-60:], "others": others[-40:],
                 "armed": bool(self._armed), "wait": {c: self._wait(c, now) for c in LIMITS}}
 
