@@ -23,8 +23,8 @@ function setView(v) {
   $("app").classList.toggle("view-term", v === "term" || v === "peer");   // CR78: same place
   $("app").classList.toggle("view-stats", v === "stats");      // CR61
   $("statsview").classList.toggle("hidden", v !== "stats");
-  $("app").classList.toggle("view-ota", v === "ota");         // CR148
-  $("otaview").classList.toggle("hidden", v !== "ota");
+  $("app").classList.toggle("view-aprs", v === "aprs");       // CR148/CR152: APRS program
+  $("aprsview").classList.toggle("hidden", v !== "aprs");
   if (v === "stats") AprsStatsView.show(); else AprsStatsView.hide();
   $("mailview").classList.toggle("hidden", v !== "mail");
   $("termview").classList.toggle("hidden", v !== "term" && v !== "peer");

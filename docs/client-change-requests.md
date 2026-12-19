@@ -6266,3 +6266,53 @@ PTT); die Steuerkonsole zeigt das, der Client nicht. Die Version eines Original-
 - Chips: „↩ Reply“ und „op ↗“ in Worked, „↩ Reply“ bei eingehenden Nachrichten.
 - Tests: `tests/test_aprsmsg.py` (test_to_ascii).
 
+## CR152 – APRS-Programm im Client (✅ 19.12.2026, Client 2026.12.19.10)
+
+### Wunsch (OE3GAS, 19.12.2026)
+
+- Ein eigenes APRS-Programm für interaktive Nachrichten (nicht Telemetrie) und die nutzbaren
+  APRS-IS-Dienste; Umfang A–E nach Vorschlag vom 19.12. 21:01, selbständig umgesetzt ab 21:30.
+
+### Umsetzung
+
+- `tbclient/aprsapp.py` (`AprsApp`), Ansicht *Station › APRS* (`web/app/aprs.js`), Reiter:
+  - **Messages:** Unterhaltungen je Station aus dem Nachrichtenverlauf (`prcore/aprsmsg.py`), Ungelesen
+    je Partner (gelesen beim Öffnen), Zähler im Menü und im Reiter, BK-Ton/Popup nach den
+    Einstellungen „Mention alert“. Query-Chips APRSP/APRSS/APRSD/APRSL (ohne Nachrichtennummer,
+    `Messenger.send_plain`); die nächste Position, der nächste Status oder die nächste Nachricht der
+    Station binnen 3 min wird als Antwort angezeigt.
+  - **Stations:** zuletzt gehörte Stationen (max. 300): nimmt Nachrichten an (=/@ oder sendet selbst
+    Nachrichten; ! / = nein), Weg (direkt, Digi, internet), Entfernung, Status, Gerät, Callbook-Name;
+    Filter; „Message“ und „Query…“ je Zeile.
+  - **Bulletins:** Tafel aller gehörten BLN-Nachrichten (allgemein 0-9, Ankündigung A-Z, Gruppe
+    BLN+Zeile+Name); eigenes Bulletin mit Wiederholung nach 1, 3, 7, 15, 30 min, dann alle 30 min bis
+    zum Ende (1/2/4 h) oder Stop. Nach einem Neustart läuft keines von selbst weiter.
+  - **Groups (ANSRVR):** Join (`J`, 12 h, Renew), Leave (`U`), `CQ <Gruppe> Text`, alle Gruppen (`?`),
+    meine Gruppen (`L`), Beschreibung (`D`); eingehende „CQ <Gruppe> …“ landen in der Gruppe.
+  - **Services:** Karten für MPAD, EMAIL-2, WHO-IS, SMSGTE, WXBOT, WLNK-1 mit Kurzhilfe, Vorlagen,
+    Ping (wo sinnvoll – nicht bei E-Mail/SMS) und den letzten Nachrichten.
+  - **My station:** Position mit QRV-Frequenz (`145.500MHz` im Kommentar, APRS 1.2), Status (`>`),
+    Objekte (`;NAME     *DDHHMMz…`) setzen, erneut senden, löschen (`_`).
+  - **APRS OTA:** die bisherige Ansicht als Reiter.
+- Grundsätze: ASCII (`to_ascii`), 67 Zeichen; gesendet wird nur auf Knopfdruck (Ausnahme: das vom
+  Nutzer gestartete Bulletin mit Ende); Queries anderer beantwortet der Client nicht; Antworten aus
+  dem Internet lösen nie eine Aussendung aus (außer dem Ack, wie bei jeder Nachricht).
+- Stand (Stationen, Bulletins, Gruppen, Objekte, gelesen bis) in `data/tbclient/aprs.json`.
+- API `/api/aprs/app`, Zustand `snapshot()["aprs"]`.
+- Tests: `tests/test_aprsapp.py`.
+
+## CR153 – Packet terminal (✅ 19.12.2026, Client 2026.12.19.10)
+
+### Wunsch (OE3GAS, 19.12.2026)
+
+- Ein Menüpunkt für ein einfaches Terminal zu beliebigen Stationen – das „TinyBox terminal“ ist nur
+  für die TinyBox gedacht.
+
+### Umsetzung
+
+- *Station › Packet terminal*: ein schon verbundener Terminal-Kanal, sonst der erste freie Kanal mit
+  dem Connect-Feld (letzte Ziele, Digi-Pfad `CALL V DIGI`); Nicht-TinyBoxen laufen im Terminalmodus.
+- Leiste mit Schnellbefehlen (Standard `MH, L, B, I, ?, NODES`, „Edit…“, im Browser gespeichert) und
+  „Save transcript“ (`/api/term.txt?ch=n`, die gehaltenen Zeilen des Kanals als Text).
+- „TinyBox terminal“ ist nur noch bei TinyBox-/Peer-Kanälen markiert.
+

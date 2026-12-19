@@ -335,6 +335,14 @@ Station
   der Statistik): Rolle, Geraet, Entfernung, Art der Frames, Frames/h,
   Aktivitaet nach Wochentag/Stunde, Bakenabstaende, Wege zu dir, Leistung als
   Digipeater und iGate, Kanalanteil, Bewegung, Airtime improvement. "Back" fuehrt zurueck.
+- APRS-Programm (CR152, Station > APRS): Nachrichten je Station mit
+  Ungelesen und Alarm, Queries (?APRSP/S/D/L) mit Antwort, Stationsliste
+  (nimmt Nachrichten an, Weg, km, Status), Bulletin-Tafel und eigene Bulletins
+  (abklingend, mit Ende), ANSRVR-Gruppen, Dienst-Karten (MPAD, EMAIL-2,
+  WHO-IS, SMSGTE, WXBOT, WLNK-1), Position mit QRV-Frequenz, Status, Objekte.
+  Nichts sendet von selbst.
+- Packet terminal (CR153): beliebige Station als Terminal, Schnellbefehle,
+  Mitschrift als Textdatei.
 - APRS-Nachrichten (CR148): senden mit Nummer, Ack, Wiederholung; Nachrichten
   an das eigene Rufzeichen werden bestaetigt und unter Station > APRS OTA
   angezeigt. APRS On The Air (aprsota.org): Ping, aktive Ops (CQ), Chase mit

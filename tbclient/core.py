@@ -12,7 +12,7 @@ from collections import deque
 
 from prcore import aprs                  # APRS in plain language for the monitor (CR55)
 from prcore.aprsstats import AprsStats    # CR61
-from prcore.aprsmsg import Messenger, position as position_info   # CR148
+from prcore.aprsmsg import Messenger, parse as aprs_parse, position as position_info   # CR148
 from prcore import chatimg               # the image reference in a chat line (CR12)
 from prcore.agw import PID_NO_L3, via_data
 from prcore.ax25.frame import AX25Error, split_call
@@ -44,6 +44,7 @@ from .profiles import Profiles
 from .radio import RawFrame, aprs_symbol, guess_mod128, monitor_entry
 from .ota import OtaSession                # CR148: APRS On The Air
 from .callbook import Callbook, base as cb_base   # CR150: name and QTH of stations
+from .aprsapp import AprsApp                # CR152: the APRS program
 from .sync import Syncer
 
 log = logging.getLogger(__name__)
@@ -130,6 +131,17 @@ class ClientCore(LoginMixin, BoardMixin, GamesMixin):
         self.callbook = Callbook(cfg.callbook, cfg.data_dir / "callbook.json", key=cfg.callbook_key,
                                  user=cfg.callbook_user, password=cfg.callbook_password,
                                  agent=f"TBClient {VERSION}")                 # CR150
+        self.aprsapp = AprsApp(self.aprsmsg, self._send_aprs, self.aprs_position,
+                               cfg.aprs_symbol) if self.aprsmsg else None    # CR152
+        self._app_path = cfg.data_dir / "aprs.json"
+        self._app_saved = ""
+        if self.aprsapp is not None:
+            try:
+                self.aprsapp.load(json.loads(self._app_path.read_text(encoding="utf-8")))
+            except FileNotFoundError:
+                pass
+            except (OSError, ValueError) as exc:
+                log.warning("%s not read: %s", self._app_path, exc)
         self._ota_path = cfg.data_dir / "ota.json"           # CR150: kept over a restart
         self._ota_saved = ""
         if self.ota is not None:
@@ -744,6 +756,7 @@ class ClientCore(LoginMixin, BoardMixin, GamesMixin):
             try:
                 a = self.aprsmsg.tick()
                 b = self.ota.tick() if self.ota is not None else False
+                b = (self.aprsapp.tick() if self.aprsapp is not None else False) or b
             except Exception:
                 log.exception("APRS messages")
                 continue
@@ -751,7 +764,7 @@ class ClientCore(LoginMixin, BoardMixin, GamesMixin):
                 self.changed()
             self.save_ota()
 
-    def _callbook_for(self, ota: dict | None) -> dict | None:
+    def _callbook_for(self, ota: dict | None, app: dict | None = None) -> dict | None:
         """CR150: name, QTH, locator, country of the stations on screen (from the cache;
         missing ones are looked up in the background). None = no callbook configured."""
         if not self.callbook.on:
@@ -762,6 +775,9 @@ class ClientCore(LoginMixin, BoardMixin, GamesMixin):
             calls.update(c["call"] for c in ota["chases"])
             calls.update(w["call"] for w in ota["worked"])
             calls.update(h["call"] for h in ota["others"])
+        if app:                                   # CR152: partners and the newest stations
+            calls.update(c["call"] for c in app["conversations"] if not c["bot"])
+            calls.update(s["call"] for s in app["stations"][:25])
         out = {}
         for c in calls:
             rec = self.callbook.get(c)
@@ -778,6 +794,16 @@ class ClientCore(LoginMixin, BoardMixin, GamesMixin):
     def save_ota(self) -> None:
         """CR150: the OTA state and the APRS messages to data/tbclient/ota.json - only when
         something changed, written atomically."""
+        if self.aprsapp is not None:              # CR152: the APRS program, its own file
+            try:
+                text = json.dumps(self.aprsapp.dump(), ensure_ascii=False, separators=(",", ":"))
+                if text != self._app_saved:
+                    tmp = self._app_path.with_suffix(".tmp")
+                    tmp.write_text(text, encoding="utf-8")
+                    tmp.replace(self._app_path)
+                    self._app_saved = text
+            except (OSError, TypeError, ValueError) as exc:
+                log.warning("%s not written: %s", self._app_path, exc)
         if self.ota is None:
             return
         try:
@@ -793,6 +819,22 @@ class ClientCore(LoginMixin, BoardMixin, GamesMixin):
             self._ota_saved = text
         except (OSError, TypeError, ValueError) as exc:
             log.warning("%s not written: %s", self._ota_path, exc)
+
+    def aprs_act(self, act: str, arg: str, text: str, extra: dict) -> str | None:
+        """CR152: a button of the APRS program."""
+        if self.aprsapp is None:
+            return "APRS messages are off ([aprs] messages = no)"
+        err = self.aprsapp.command(act, arg, text, extra)
+        self.changed()
+        return err
+
+    def term_text(self, ch: int) -> str | None:
+        """CR152: the transcript of a channel's terminal (what is still kept)."""
+        c = self.channels.get(ch)
+        if c is None:
+            return None
+        mark = {"rx": "", "tx": "> ", "sys": "*** "}
+        return "\n".join(mark.get(k, "") + t for _, k, t in c.term) + "\n"
 
     def ota_act(self, act: str, arg: str, text: str) -> str | None:
         """CR148: a button of the APRS OTA view or a message to another station."""
@@ -1001,6 +1043,12 @@ class ClientCore(LoginMixin, BoardMixin, GamesMixin):
                                     7 * (2 + len(f.path)) + len(f.rest), entry["aprs"])
             except Exception:                    # statistics must never break the radio
                 log.exception("APRS statistics")
+            if self.aprsapp is not None:         # CR152: station list, query answers
+                try:
+                    self.aprsapp.heard(f.src, [p + ("*" if r else "") for p, r in zip(f.path, f.repeated)],
+                                       f.info, entry["aprs"], self.aprs_home)
+                except Exception:
+                    log.exception("APRS program")
         tb = self.target
         if f.direct:
             self.direct_at[f.src] = time.time()
@@ -1026,7 +1074,13 @@ class ClientCore(LoginMixin, BoardMixin, GamesMixin):
                 if m is not None:
                     if self.ota is not None:
                         self.ota.heard(m)
+                    if self.aprsapp is not None:
+                        self.aprsapp.message_to_us(m)
                     self.changed()
+                elif self.aprsapp is not None:   # CR152: bulletins of others
+                    seen = aprs_parse(f.src, f.info, f.path)
+                    if seen is not None and seen.to != self.cfg.mycall:
+                        self.aprsapp.message_seen(seen)
             except Exception:                    # messages must never break the radio
                 log.exception("APRS message")
         sym = aprs_symbol(f.info)
@@ -1279,7 +1333,8 @@ class ClientCore(LoginMixin, BoardMixin, GamesMixin):
             "fc_ok": "FC" in self.caps and self.handshake_done,          # CR72
             "forecast": self.forecast,
             "ota": (ota := self.ota.snapshot() if self.ota is not None else None),   # CR148
-            "cb": self._callbook_for(ota),                                 # CR150
+            "aprs": (app := self.aprsapp.snapshot() if self.aprsapp is not None else None),   # CR152
+            "cb": self._callbook_for(ota, app),                            # CR150
             "aprs_pos": self.aprs_position() is not None,
             "ui": "UI" in self.caps,
             "boards": self.boards, "board": self.board,

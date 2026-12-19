@@ -32,7 +32,8 @@ function renderViewBtns() {
   $("btn-view").classList.toggle("on", view === "mail");
   $("btn-chat").classList.toggle("on", view === "chat");
   $("nav-monitor").classList.toggle("active", view === "term" && activeCh === 0);
-  $("nav-terminal").classList.toggle("active", (view === "term" || view === "peer") && activeCh !== 0);
+  $("nav-terminal").classList.toggle("active", (view === "term" || view === "peer") && activeCh !== 0
+    && !!(curCh().chat || curCh().peer));          // CR152: a plain terminal is the packet terminal
   $("nav-stats").classList.toggle("active", view === "stats");
   // CR130: the TinyBox terminal only online, after the handshake, not in a game and not
   // while a picture or a file goes out - without a word, the button is just off

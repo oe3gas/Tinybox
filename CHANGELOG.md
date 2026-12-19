@@ -2,6 +2,15 @@
 
 ## Unveröffentlicht
 
+- **Client: APRS-Programm** (CR152, Client 2026.12.19.10): *Station › APRS* mit Reitern – Nachrichten
+  je Station (Ungelesen, BK-Ton/Popup wie bei Erwähnungen, Queries ?APRSP/S/D/L mit Antwortkarte),
+  Stationsliste (nimmt Nachrichten an, Weg, Entfernung, Status, Callbook-Name), Bulletin-Tafel
+  (BLN0-9, BLNA-Z, BLN+Gruppe) und eigene Bulletins mit abklingender Wiederholung und Ende,
+  ANSRVR-Gruppen (J/U/CQ/?/L/D), Dienst-Karten (MPAD, EMAIL-2, WHO-IS, SMSGTE, WXBOT, WLNK-1),
+  „My station“ (Position mit QRV-Frequenz, Status, Objekte setzen/löschen) und APRS OTA als Reiter.
+  Nichts sendet von selbst; Stand in `data/tbclient/aprs.json`.
+- **Client: Packet terminal** (CR153): eigener Menüpunkt für Verbindungen zu beliebigen Stationen,
+  Schnellbefehle (frei belegbar) und Mitschrift als Textdatei.
 - **Client: APRS OTA – Chips und Rückmeldung** (CR151, Client 2026.12.19.9): „Reply“ und „op“ als
   Chips; unter jedem Eingabefeld steht, was gesendet wurde („sent to … – waiting for the ack“) oder
   warum nicht. Umlaute werden für APRS umgeschrieben (für → fuer, ß → ss) statt die Nachricht

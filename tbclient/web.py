@@ -238,6 +238,14 @@ class WebServer:
             if method == "GET" and path == "/api/aprs/stats":       # CR61
                 win = (query.get("win") or ["0"])[0]
                 return 200, await self._aprs_eval("stats", int(win) if isnum(win) else 0), None
+            if method == "GET" and path == "/api/term.txt":         # CR152: terminal transcript
+                ch = (query.get("ch") or [""])[0]
+                text = core.term_text(int(ch)) if isnum(ch) else None
+                if text is None:
+                    return 404, {"error": "no such channel"}, None
+                name = f"tbclient-terminal-{ch}-{time.strftime('%Y%m%d-%H%M')}.txt"
+                return 200, text.encode("utf-8"), "text/plain; charset=utf-8", \
+                    {"Content-Disposition": f'attachment; filename="{name}"'}
             if method == "GET" and path == "/api/connlog":          # CR44
                 return 200, core.logbook.rows(200), None
             if method == "GET" and path in ("/api/connlog.csv", "/api/connlog.adi"):
@@ -320,6 +328,18 @@ class WebServer:
                                       str(data.get("to", ""))[:12])
             elif path == "/api/games":             # CR126: {"act": top|close, "arg": game} leaderboards
                 ok = core.games_act(str(data.get("act", "")), str(data.get("arg", ""))[:20])
+            elif path == "/api/aprs/app":          # CR152: {"act", "arg", "text", "extra"} APRS program
+                hist = core.aprsmsg.history if core.aprsmsg is not None else []
+                last = hist[-1] if hist else None
+                extra = data.get("extra") if isinstance(data.get("extra"), dict) else {}
+                err = core.aprs_act(str(data.get("act", ""))[:12], str(data.get("arg", ""))[:12],
+                                    str(data.get("text", ""))[:120], extra)
+                if err is not None:
+                    return 400, {"ok": False, "error": err}, None
+                hist = core.aprsmsg.history if core.aprsmsg is not None else []
+                new = [h for h in hist[-3:] if h is not last and h["way"] == "out"]
+                return 200, {"ok": True, "to": new[-1]["call"] if new else "",
+                             "text": new[-1]["text"] if new else "", "num": new[-1]["num"] if new else ""}, None
             elif path == "/api/ota":               # CR148: {"act", "arg", "text"} APRS On The Air
                 hist = core.aprsmsg.history if core.aprsmsg is not None else []
                 last = hist[-1] if hist else None

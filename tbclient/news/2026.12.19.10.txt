@@ -1,0 +1,3 @@
+- APRS-Programm (Station > APRS): Nachrichten, Stationen, Bulletins,
+  ANSRVR-Gruppen, Dienste (MPAD, EMAIL-2, WHO-IS ...), Position/Status/Objekte (CR152)
+- Packet terminal: jede Station, Schnellbefehle, Mitschrift (CR153)

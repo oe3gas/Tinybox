@@ -62,7 +62,8 @@
       <button id="nav-terminal" class="nav-item" title="Type TinyBox commands (L, R, F, QSO ...) directly - the TinyBox of the chat channel"><span><span class="ic">▸</span> TinyBox terminal</span></button>
       <button id="nav-monitor" class="nav-item" title="Monitor: everything heard (Alt+0)"><span><span class="ic">▸</span> Monitor</span></button>
       <button id="nav-stats" class="nav-item" title="APRS statistics of the channel: stations, devices, digipeaters, sins"><span><span class="ic">▸</span> APRS statistics</span></button>
-      <button id="nav-ota" class="nav-item hidden" title="APRS On The Air (aprsota.org): chase ops or host your own, as APRS messages to the OTA bot"><span><span class="ic">▸</span> APRS OTA</span></button>
+      <button id="nav-ota" class="nav-item hidden" title="APRS: messages, stations, bulletins, groups, services, own station, APRS On The Air"><span><span class="ic">▸</span> APRS</span><span id="nav-aprs-n" class="cnt hidden"></span></button>
+      <button id="nav-pterm" class="nav-item" title="Packet terminal: connect to any station (node, BBS, digi) and type freely"><span><span class="ic">▸</span> Packet terminal</span></button>
       <button id="nav-fc" class="nav-item hidden" title="Weather forecast 48 h for your locator - from the TinyBox (GeoSphere Austria)"><span><span class="ic">▸</span> Weather forecast</span></button>
     </section>
     <section id="nav-games" class="navsec sec-games hidden" aria-label="Spiele">
@@ -149,7 +150,7 @@
   </div>
 
   <section id="statsview" class="statsview hidden" aria-label="APRS statistics"></section>
-  <section id="otaview" class="otaview hidden" aria-label="APRS On The Air"></section>
+  <section id="aprsview" class="aprsview hidden" aria-label="APRS"></section>
 
   <section id="mailview" class="mailview hidden lvl-list" aria-label="Mailbox">
     <div id="mv-folders" class="mv-pane mv-folders">
@@ -230,6 +231,7 @@
     <div id="peer-head" class="peer-head hidden" aria-label="The other TBClient"></div>
     <div id="peer-chess" class="peer-chess hidden" aria-label="Chess"></div>
     <div id="peer-contest" class="ct-panel hidden" aria-label="CQ contest"></div>
+    <div id="pterm-bar" class="pterm-bar hidden" aria-label="Packet terminal: quick commands"></div>
     <div class="term-split">
       <pre id="term-out" class="term-out" aria-live="polite"></pre>
       <aside id="aprs-lens" class="ar-lens" aria-label="APRS Lense" hidden></aside>
@@ -440,6 +442,8 @@
 <script src="/app/status.js"></script>
 <script src="/app/forecast.js"></script>
 <script src="/app/ota.js"></script>
+<script src="/app/aprs.js"></script>
+<script src="/app/pterm.js"></script>
 <script src="/app.js"></script>
 </body>
 </html>

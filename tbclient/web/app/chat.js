@@ -17,7 +17,8 @@ function render() {
   renderModem();
   renderRadioCard();                                // CR140
   renderLotw();                                     // CR113
-  renderOta();                                      // CR148
+  renderAprs();                                     // CR148/CR152
+  renderPterm();                                    // CR152
   renderFreq();
   autoTerm();
   renderTerm();

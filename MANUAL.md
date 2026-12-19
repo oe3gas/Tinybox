@@ -1133,6 +1133,32 @@ Gespeichert werden nur Name, QTH, Locator und Land (`data/tbclient/callbook.json
 Schlüssel und Passwort bleiben auf diesem PC und gehen nur per HTTPS an den Dienst.
 
 
+### 3.10 APRS-Programm (Client, CR152)
+
+*Station › APRS* bündelt alles Interaktive an APRS. Nichts davon sendet von selbst – jede Aussendung
+ist ein Knopfdruck (einzige Ausnahme: ein eigenes Bulletin, das du mit Ende startest).
+
+| Reiter | Was |
+|---|---|
+| Messages | Unterhaltungen je Station; Ungelesen-Zähler, BK-Ton/Popup wie „Mention alert“. Chips **APRSP/APRSS/APRSD/APRSL** fragen die Station nach Position, Status, direkt bzw. lokal gehörten Stationen – die Antwort erscheint als Karte. |
+| Stations | Zuletzt gehörte Stationen: ✉ nimmt Nachrichten an, Weg, Entfernung, Status, Gerät, Name (Callbook). „Message“ und „Query…“ je Zeile. |
+| Bulletins | Tafel der gehörten Bulletins (BLN0-9 allgemein, BLNA-Z Ankündigung, BLN+Zeile+Gruppe, z. B. `BLN4WX`). Eigenes Bulletin: Zeile (`0`…`9` oder `1WX`), Text, Dauer 1/2/4 h – gesendet nach 0, 1, 3, 7, 15, 30 min, dann alle 30 min bis zum Ende oder **Stop**. |
+| Groups | ANSRVR-Gruppen: **Join** (12 h, **Renew** verlängert), **Leave**, `CQ <Gruppe> Text` an alle Mitglieder, Liste aller/meiner Gruppen. |
+| Services | MPAD (Wetter, METAR, Satelliten, Relais, DAPNET), EMAIL-2, WHO-IS, SMSGTE (Anmeldung nötig), WXBOT (USA-lastig), WLNK-1 (Winlink-Konto) – mit Vorlagen und Ping. Welche Dienste laufen: services.aprslive.com |
+| My station | Position jetzt (mit QRV-Frequenz, z. B. `145.500` → `145.500MHz` im Kommentar), Status, Objekte setzen/erneut senden/löschen. |
+| APRS OTA | siehe 3.9 |
+
+Die Antworten der Dienste kommen über ein sendendes iGate – ohne eines in Reichweite gibt es keine
+Antwort. Queries anderer Stationen an dich beantwortet der Client nicht.
+
+### 3.11 Packet terminal (Client, CR153)
+
+*Station › Packet terminal* öffnet einen freien Kanal mit dem Connect-Feld (letzte Ziele, Digi-Pfad
+`OE3XNR-1 V OE3XWJ-10`). Jede Station, die keine TinyBox ist – Knoten, Mailbox, Digi –, läuft als
+reines Terminal. Die Leiste darüber hat **Schnellbefehle** (Standard `MH, L, B, I, ?, NODES`,
+„Edit…“ ändert sie, im Browser gespeichert) und **Save transcript** (die Zeilen des Kanals als
+Textdatei).
+
 ## 4. Verbindungsqualität messen (kisshub, CR67)
 
 Der kisshub wertet jede AX.25-Verbindung, die durch ihn läuft, passiv aus – für jeden TNC gleich,

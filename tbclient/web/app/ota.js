@@ -77,7 +77,7 @@ function buildOta() {
   tools.append(otaBtn("Ping", "sm", () => otaPost("ping"), "Tests the way to the OTA bot: heard on RF or via the internet"),
                otaBtn("Refresh ops (CQ)", "sm", () => otaPost("cq"), "Asks the bot which ops are on the air"),
                otaBtn("Send position now", "sm", () => otaPost("beacon"), "One position report now (at most every 20 s)"),
-               otaBtn("Back", "sm", () => setView(backView())));
+               );
   head.append(tt, tools);
   const ping = el("div", "ota-ping hidden");
   ping.id = "ota-ping";
@@ -258,13 +258,8 @@ function otaLine(h) {
   return li;
 }
 
-function renderOta() {
-  const nav = $("nav-ota");
-  if (nav) {
-    nav.classList.toggle("hidden", !(S && S.ota));
-    nav.classList.toggle("active", view === "ota");
-  }
-  if (!S || view !== "ota") return;
+function renderOta() {                           // CR152: a tab of the APRS program
+  if (!S || view !== "aprs" || aprsTab !== "ota") return;
   if (!otaBuilt) buildOta();
   const o = S.ota;
   if (!o) {

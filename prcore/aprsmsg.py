@@ -97,6 +97,19 @@ class Messenger:
                 del self.out[k]
         return o
 
+    def send_plain(self, to: str, text: str, kind: str = "query") -> str:
+        """CR152: a message without number (directed query ?APRSP, bulletin BLN1, object
+        kill ...): sent once, no ack expected; logged as kind. Returns the text sent."""
+        to, text = to.strip().upper(), to_ascii(text)
+        if not _ADDR.match(to) and not re.match(r"^BLN[0-9A-Z][A-Z0-9]{0,5}$", to):
+            raise ValueError(f"not a callsign: {to or '(empty)'}")
+        check_text(text)
+        err = self.send_info(encode(to, text, ""))
+        if err:
+            raise ValueError(err)
+        self._log("out", to, text, "", self.now(), kind=kind, state="once")
+        return text
+
     def tick(self, now: float | None = None) -> bool:
         """Repeat what is due; True if anything changed."""
         now = self.now() if now is None else now
@@ -193,6 +206,7 @@ class Messenger:
     def _log(self, way: str, call: str, text: str, num: str, at: float, **extra) -> None:
         self.history.append({"way": way, "call": call, "text": text, "num": num, "at": at,
                              "state": "sent" if way == "out" else "", "tries": 1, **extra})
+        # CR152: kind (query/bulletin ...) and state "once" (no ack expected) may come in extra
         del self.history[:-HISTORY_MAX]
 
     def _set_state(self, num: str, state: str, tries: int | None = None) -> None:
