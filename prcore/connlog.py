@@ -67,6 +67,12 @@ def to_csv(rows: list[dict]) -> str:
     return out.getvalue()
 
 
+def ascii_text(s: str) -> str:
+    """ADIF .adi String fields are ASCII: Müller -> Muller (CR150)."""
+    import unicodedata
+    return "".join(c for c in unicodedata.normalize("NFKD", s or "") if " " <= c <= "~").strip()
+
+
 def _field(name: str, value) -> str:
     v = str(value)
     return f"<{name}:{len(v.encode('ascii', 'replace'))}>{v} "
@@ -80,7 +86,8 @@ def _dt(iso: str) -> tuple[str, str]:
 
 
 def to_adif(rows: list[dict], station: str, program: str, version: str,
-            freq: str = "", locator: str = "", operator: str = "") -> str:
+            freq: str = "", locator: str = "", operator: str = "",
+            names: dict | None = None) -> str:
     """ADIF 3 (.adi). CALL and STATION_CALLSIGN without SSID - logbook programs
     expect a callsign there; the full calls, the way and the bytes go into COMMENT.
     MODE PKT; FREQ/BAND from the row's freq, else freq (MHz) - none if both are empty."""
@@ -111,6 +118,12 @@ def to_adif(rows: list[dict], station: str, program: str, version: str,
             rec += _field("BAND", band)
         if locator:
             rec += _field("MY_GRIDSQUARE", locator)
+        cb = (names or {}).get(base_call(r["call"]))     # CR150: from the callbook
+        if cb:
+            for key, field in (("name", "NAME"), ("qth", "QTH"), ("grid", "GRIDSQUARE")):
+                v = ascii_text(cb.get(key, ""))
+                if v:
+                    rec += _field(field, v)
         rec += _field("COMMENT", comment) + "<EOR>"
         recs.append(rec)
     return head + "\n".join(recs) + ("\n" if recs else "")

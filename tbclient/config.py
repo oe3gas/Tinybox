@@ -85,6 +85,11 @@ class Config:
     aprs_lat: float | None = None     # position report; None = middle of the locator
     aprs_lon: float | None = None
     aprs_symbol: str = "/-"           # APRS symbol: table + code (/- = house)
+    # CR150 [callbook]: name and QTH of stations (HamQTH.com or QRZ.com), "" = off
+    callbook: str = ""
+    callbook_key: str = ""            # HamQTH API key (hqk_...) - the recommended way
+    callbook_user: str = ""           # HamQTH callsign or QRZ user name
+    callbook_password: str = ""
     img_rate_fixed: bool = False      # [images] bytes_per_sec set: no estimate
     kiss_fixed: frozenset = frozenset()   # LinkCfg fields set here (win over kisshub)
     sources: dict = field(default_factory=dict)
@@ -346,6 +351,21 @@ def _load(path: str | Path) -> Config:
     cfg.aprs_symbol = get("aprs", "symbol", "/-")
     if len(cfg.aprs_symbol) != 2 or cfg.aprs_symbol[0] not in "/\\0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ":
         raise ConfigError("[aprs] symbol: two characters, table and code, e.g. /- (house)")
+
+    # CR150: callbook lookups
+    cfg.callbook = get("callbook", "service", "").lower()
+    if cfg.callbook in ("no", "off", "none"):
+        cfg.callbook = ""
+    if cfg.callbook not in ("", "hamqth", "qrz"):
+        raise ConfigError("[callbook] service: hamqth, qrz or empty (off)")
+    cfg.callbook_key = get("callbook", "api_key", "")
+    cfg.callbook_user = get("callbook", "user", "")
+    cfg.callbook_password = cp.get("callbook", "password", fallback="").strip()   # not cut at a # inside it
+    if cfg.callbook == "hamqth" and not cfg.callbook_key and not (cfg.callbook_user and cfg.callbook_password):
+        raise ConfigError("[callbook] hamqth: api_key (HamQTH > Settings > Apps and API keys), "
+                          "or user and password")
+    if cfg.callbook == "qrz" and not (cfg.callbook_user and cfg.callbook_password):
+        raise ConfigError("[callbook] qrz: user and password (QRZ XML subscription)")
 
     for name, call in (("[station] mycall", cfg.mycall), ("[tinybox] call", cfg.tinybox_call)):
         if not AX25_CALL_RE.match(call):

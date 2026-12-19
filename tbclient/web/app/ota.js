@@ -52,6 +52,8 @@ function buildOta() {
   ping.id = "ota-ping";
   const msg = el("div", "hint hidden");
   msg.id = "ota-msg";
+  const restored = el("div", "small muted hidden");
+  restored.id = "ota-restored";
 
   const cols = el("div", "ota-cols");
   const left = el("div", "ota-col");
@@ -165,8 +167,29 @@ function buildOta() {
   const a = el("a", "", "aprsota.org");
   a.href = "https://aprsota.org/"; a.target = "_blank"; a.rel = "noopener";
   foot.append(a);
-  root.append(head, ping, msg, cols, foot);
+  const cbf = el("p", "small muted ota-foot", "");
+  cbf.id = "ota-cbfoot";
+  root.append(head, restored, ping, msg, cols, foot, cbf);
   otaBuilt = true;
+}
+
+// CR150: name and QTH from the callbook (HamQTH / QRZ), if configured
+function cbInfo(call) {
+  const c = S && S.cb && S.cb.calls ? S.cb.calls[call.split("-")[0].split("/").sort((a, b) => b.length - a.length)[0]] : null;
+  if (!c) return "";
+  return [c.name, c.qth || c.country].filter(Boolean).join(" · ");
+}
+function cbSpan(call) {
+  const t = cbInfo(call);
+  return t ? el("span", "ota-cb", " " + t) : document.createTextNode("");
+}
+
+// CR150: a direct APRS message to a host or another station
+function otaReply(call) {
+  $("ota-msg-call").value = call;
+  const t = $("ota-msg-text");
+  t.focus();
+  t.scrollIntoView({ block: "center", behavior: "smooth" });
 }
 
 function otaChase(call, text) {
@@ -184,14 +207,21 @@ function otaLine(h) {
   const t = el("div", "mono", who + h.text);
   let meta;
   if (h.way === "out") {
-    const st = { sent: h.tries > 1 ? `sent ${h.tries}×` : "sent", acked: "acked ✓✓", rejected: "rejected", failed: "no ack" }[h.state] || h.state;
+    const st = { sent: h.tries > 1 ? `sent ${h.tries}×` : "sent", acked: "acked ✓✓", rejected: "rejected", failed: "no ack",
+                 restart: "no ack (restart)" }[h.state] || h.state;
     meta = `${otaTime(h.at)} · {${h.num}} · ${st}`;
   } else {
     const way = h.gate ? `on the air via iGate ${h.gate}` : h.via_is ? "internet" : "heard on the air";
     meta = `${h.call === "OTA" ? "OTA · " : ""}${otaTime(h.at)} · ${way}${h.num ? " · ack sent" : ""}`;
   }
-  li.append(t, el("div", "ota-meta", meta));
-  if (h.way === "out" && h.state === "failed") li.classList.add("failed");
+  const md = el("div", "ota-meta", meta);
+  if (h.call !== "OTA") {
+    const cb = cbInfo(h.call);
+    if (cb) md.append(" · " + cb);
+    if (h.way === "in") md.append(" ", otaBtn("Reply", "link-btn ota-reply", () => otaReply(h.call), `Reply to ${h.call}`));
+  }
+  li.append(t, md);
+  if (h.way === "out" && (h.state === "failed" || h.state === "restart")) li.classList.add("failed");
   return li;
 }
 
@@ -218,6 +248,14 @@ function renderOta() {
     p.replaceChildren(el("b", "", o.ping.text), document.createTextNode(` · ${otaTime(o.ping.at)}` +
       (o.ping.gate ? ` · replies reach you via iGate ${o.ping.gate}` : o.ping.rf ? "" : " · no iGate on the air for you")));
   }
+  const rs = $("ota-restored");
+  const r = o.restored;
+  rs.classList.toggle("hidden", !r);
+  if (r) rs.textContent = `State of ${r.at ? otaTime(r.at) : "the last session"} restored` +
+    (r.unacked ? ` · ${r.unacked} message${r.unacked === 1 ? "" : "s"} without ack (shown as “no ack” or sent again)` : "");
+  const cbf = $("ota-cbfoot");
+  cbf.textContent = S.cb ? (S.cb.service === "hamqth" ? "Names and QTH: data provided by HamQTH.com" : "Names and QTH: QRZ.com")
+    + (S.cb.error ? ` (now: ${S.cb.error})` : "") : "";
   const m = $("ota-msg");
   const showMsg = otaMsg && Date.now() - otaMsgAt < 15000;
   m.classList.toggle("hidden", !showMsg);
@@ -230,10 +268,17 @@ function renderOta() {
   const rows = o.ops.map((c) => {
     const on = chasing.has(base(c)), done = worked.has(base(c));
     const r = el("div", "ota-op" + (on ? " on" : ""));
-    r.append(el("b", "mono", c));
+    const who = el("span", "");
+    who.append(el("b", "mono", c), cbSpan(c));
+    r.append(who);
     if (on) r.append(el("span", "ota-tag", "chasing"));
-    else if (done) r.append(el("span", "ota-tag ota-ok", "worked ✓"));
-    else r.append(otaBtn("Chase", "primary sm", () => otaChase(c, $("ota-chase-text").value), `Chase ${c}`));
+    else if (done) {
+      const w = el("span", "ota-row");
+      w.append(el("span", "ota-tag ota-ok", "worked ✓"),
+               otaBtn("Chase again", "sm", () => otaChase(c, $("ota-chase-text").value),
+                      "Already worked - a second QSO in the same op gives no new points (a new op does)"));
+      r.append(w);
+    } else r.append(otaBtn("Chase", "primary sm", () => otaChase(c, $("ota-chase-text").value), `Chase ${c}`));
     return r;
   });
   if (!rows.length) rows.push(el("p", "small muted pad", o.ops_note || (o.ops_at ? "No ops on the air." : "Not asked yet.")));
@@ -250,7 +295,9 @@ function renderOta() {
     for (const c of o.chases) {
       const box = el("div", "ota-chase");
       const top = el("div", "ota-ch");
-      top.append(el("b", "mono", c.call + (c.grid ? " · " + c.grid : "")));
+      const who = el("span", "");
+      who.append(el("b", "mono", c.call + (c.grid ? " · " + c.grid : "")), cbSpan(c.call));
+      top.append(who);
       top.append(otaBtn("Close", "sm", () => otaPost("cancel", c.call), `Stop showing the chase of ${c.call}`));
       const n = order[c.state] || 0;
       const step = (i, title, text) => {
@@ -283,12 +330,15 @@ function renderOta() {
     const ul = el("ul", "ota-worked");
     for (const w of o.worked) {
       const li = el("li", "");
-      li.append(el("b", "mono", w.call), el("span", "small muted", " · " + otaTime(w.at) + " · "), el("span", "small", w.qsl));
+      li.append(el("b", "mono", w.call), cbSpan(w.call), el("span", "small muted", " · " + otaTime(w.at) + " · "),
+                el("span", "small", w.qsl));
       if (w.link) {
         const a = el("a", "small", " op ↗");
         a.href = w.link; a.target = "_blank"; a.rel = "noopener";
         li.append(a);
       }
+      li.append(" ", otaBtn("Reply", "link-btn ota-reply", () => otaReply(w.call),
+                            `A message straight to ${w.call}, e.g. tnx fer QSO`));
       ul.append(li);
     }
     wk.replaceChildren(h, ul);

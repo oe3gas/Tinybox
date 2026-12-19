@@ -20,6 +20,8 @@ from typing import Callable
 from prcore.aprsmsg import Messenger, Msg, check_text
 
 BOT = "OTA"
+WORKED_MAX = 200
+STATE_VERSION = 1
 ARM_SEC = 330                    # 5 min for the position report, plus a little
 CQ_ANSWER_SEC = 180              # a list of calls is the CQ answer only this soon after CQ
 SITE = "https://aprsota.org/"
@@ -51,6 +53,9 @@ class OtaSession:
         # CR149: several chases at once, one per host: call -> {"call", "state", "at",
         # "until", "grid", "link", "qsl", "qsl_at"}; state requested | beacon | chasing | qsl | timeout
         self.chases: dict[str, dict] = {}
+        # CR150: QSOs with QSL, kept apart - a new chase of the same host never touches them
+        self.worked: list[dict] = []             # {"call", "at", "qsl", "link", "grid"}
+        self.restored: dict | None = None        # {"at", "unacked"} after load()
         self.host: dict | None = None            # {"state", "desc", "at", "until"}
         self.notes: list[dict] = []              # what the client did by itself (beacon)
         self._armed: dict | None = None          # {"until"} after the own Host (chases: per chase)
@@ -186,10 +191,12 @@ class OtaSession:
             key = self._find(call)
             if key is None:                          # a QSL without a chase here (restart): keep it
                 key = call
-                self.chases[key] = {"call": call, "state": "qsl", "at": now, "until": now, "grid": "",
+                self.chases[key] = {"call": call, "state": "chasing", "at": now, "until": now, "grid": "",
                                     "link": "", "qsl": "", "qsl_at": None, "armed": False}
-            c = self.chases[key]
-            c["state"], c["qsl"], c["qsl_at"] = "qsl", t, now
+            c = self.chases.pop(key)
+            self.worked.insert(0, {"call": c["call"], "at": now, "qsl": t, "link": c["link"],
+                                   "grid": c["grid"]})
+            del self.worked[WORKED_MAX:]
         elif " is on the air" in t:
             if self.host:
                 self.host["state"] = "on_air"
@@ -256,12 +263,47 @@ class OtaSession:
         others = [h for h in self.msg.history if h["call"] != BOT]
         chases = sorted(self.chases.values(), key=lambda c: -c["at"])
         return {"ops": self.ops, "ops_at": self.ops_at, "ops_note": self.ops_note,
-                "ping": self.ping,
-                "chases": [self._left(c, now) for c in chases if c["state"] != "qsl"],
-                "worked": [{"call": c["call"], "at": c["qsl_at"], "qsl": c["qsl"], "link": c["link"]}
-                           for c in sorted(chases, key=lambda c: -(c["qsl_at"] or 0)) if c["state"] == "qsl"],
+                "ping": self.ping, "restored": self.restored,
+                "chases": [self._left(c, now) for c in chases],
+                "worked": self.worked,
                 "host": self._left(self.host, now), "conv": conv[-60:], "others": others[-40:],
                 "armed": bool(self._armed), "wait": {c: self._wait(c, now) for c in LIMITS}}
+
+    # --- CR150: keep the state over a restart ---------------------------------------------
+    def dump(self) -> dict:
+        return {"v": STATE_VERSION, "at": self.now(), "ops": self.ops, "ops_at": self.ops_at,
+                "ops_note": self.ops_note, "ping": self.ping, "chases": self.chases,
+                "worked": self.worked, "host": self.host, "notes": self.notes,
+                "msg": self.msg.dump()}
+
+    def load(self, data: dict) -> None:
+        """A saved state (untrusted file: only the known keys, checked types). Nothing is
+        armed after a restart - the automatic position report needs a new press."""
+        if not isinstance(data, dict) or data.get("v") != STATE_VERSION:
+            return
+        now = self.now()
+        lst = lambda k: data.get(k) if isinstance(data.get(k), list) else []
+        self.ops = [c for c in lst("ops") if isinstance(c, str) and _CALL.match(c)][:50]
+        self.ops_at = data.get("ops_at") if isinstance(data.get("ops_at"), (int, float)) else None
+        self.ops_note = str(data.get("ops_note") or "")[:80]
+        self.ping = data.get("ping") if isinstance(data.get("ping"), dict) else None
+        ch = data.get("chases") if isinstance(data.get("chases"), dict) else {}
+        self.chases = {}
+        for k, c in list(ch.items())[:40]:
+            if isinstance(c, dict) and isinstance(k, str) and _CALL.match(k.split()[0]):
+                c = {**c, "armed": False}
+                if c.get("state") in ("requested", "beacon") and now > float(c.get("until") or 0):
+                    c["state"] = "timeout"
+                self.chases[k] = c
+        self.worked = [w for w in lst("worked") if isinstance(w, dict) and isinstance(w.get("call"), str)][:WORKED_MAX]
+        h = data.get("host")
+        self.host = h if isinstance(h, dict) else None
+        if self.host and self.host.get("state") in ("requested", "beacon") and now > float(self.host.get("until") or 0):
+            self.host["state"] = "timeout"
+        self.notes = [n for n in lst("notes") if isinstance(n, dict)][-20:]
+        unacked = self.msg.load(data.get("msg") if isinstance(data.get("msg"), dict) else {})
+        at = data.get("at") if isinstance(data.get("at"), (int, float)) else None
+        self.restored = {"at": at, "unacked": unacked}
 
     @staticmethod
     def _left(st: dict | None, now: float) -> dict | None:

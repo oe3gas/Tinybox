@@ -6214,3 +6214,32 @@ PTT); die Steuerkonsole zeigt das, der Client nicht. Die Version eines Original-
   bzw. „worked ✓“; „Send position now“ oben und bei My op.
 - Tests: `tests/test_aprsmsg.py` (u. a. test_two_chases_qsl_goes_to_the_right_one).
 
+## CR150 – APRS OTA: Stand über Neustart, Reply, Callbook (✅ 19.12.2026, Client 2026.12.19.8)
+
+### Wunsch (OE3GAS, 19.12.2026)
+
+- Nach Client-Neustart den aktuellen Stand sehen (Jagden, Worked, ausstehende Acks).
+- Ein gearbeiteter Host darf beim neuen Chase nicht aus „Worked“ verschwinden.
+- Direkte Antwort im Client, z. B. Grußnachricht nach dem QSL.
+- Automatisches Nachschlagen von Name/QTH (Callbook), wie es Logprogramme tun.
+
+### Umsetzung
+
+- `tbclient/ota.py` / `prcore/aprsmsg.py`: `dump()`/`load()`; der Client schreibt
+  `data/tbclient/ota.json` atomar, nur bei Änderungen (alle 5 s geprüft, beim Beenden). Die Datei
+  wird beim Laden streng geprüft. Unbestätigte Nachrichten jünger als 5 min werden weiter
+  wiederholt, ältere „no ack (restart)“; Jagden behalten ihren Stand, abgelaufene Wartezeiten
+  werden „timeout“; nichts ist nach einem Neustart für die automatische Bake scharf.
+- „Worked“ eigene Liste (max. 200); `chases` nur offene Jagden. „Chase again“ bei gearbeiteten
+  Hosts (Hinweis: im selben Op keine neuen Punkte).
+- Reply: in „Worked“ und bei eingehenden Nachrichten; füllt „Other APRS messages“ (An, Fokus Text).
+  Direkte APRS-Nachricht an das Rufzeichen, mit Ack/Wiederholung wie alle Nachrichten.
+- `tbclient/callbook.py`: HamQTH API v2 (API-Schlüssel `hqk_…` oder Rufzeichen+Passwort → Token
+  1 h) oder QRZ XML (Abo). Hintergrund-Warteschlange, 2 s Abstand, Cache `data/tbclient/callbook.json`
+  (30 Tage, nicht gefunden 7 Tage). Gespeichert/angezeigt nur Name (Nick bzw. Vorname), QTH,
+  Locator, Land – keine Adresse, E-Mail, Geburtsjahr, Biografie. Texte aus dem Internet bereinigt.
+  Anzeige: OTA (Ops, Jagden, Worked, Nachrichten), Kopfzeile des Kanals; ADIF `NAME`, `QTH`,
+  `GRIDSQUARE` (ASCII). Hinweis „Data provided by HamQTH.com“ (Bitte von HamQTH).
+- `[callbook]` in `tbclient.conf`: `service`, `api_key`, `user`, `password`.
+- Tests: `tests/test_aprsmsg.py` (PersistTests, CallbookTests).
+

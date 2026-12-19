@@ -43,6 +43,7 @@ from .peerfile import FileStore
 from .profiles import Profiles
 from .radio import RawFrame, aprs_symbol, guess_mod128, monitor_entry
 from .ota import OtaSession                # CR148: APRS On The Air
+from .callbook import Callbook, base as cb_base   # CR150: name and QTH of stations
 from .sync import Syncer
 
 log = logging.getLogger(__name__)
@@ -126,6 +127,18 @@ class ClientCore(LoginMixin, BoardMixin, GamesMixin):
         # CR148: APRS messages (ack, repeat) and APRS On The Air on top of them
         self.aprsmsg = Messenger(cfg.mycall, self._send_aprs) if cfg.aprs_messages else None
         self.ota = OtaSession(self.aprsmsg, self._send_position) if self.aprsmsg else None
+        self.callbook = Callbook(cfg.callbook, cfg.data_dir / "callbook.json", key=cfg.callbook_key,
+                                 user=cfg.callbook_user, password=cfg.callbook_password,
+                                 agent=f"TBClient {VERSION}")                 # CR150
+        self._ota_path = cfg.data_dir / "ota.json"           # CR150: kept over a restart
+        self._ota_saved = ""
+        if self.ota is not None:
+            try:
+                self.ota.load(json.loads(self._ota_path.read_text(encoding="utf-8")))
+            except FileNotFoundError:
+                pass
+            except (OSError, ValueError) as exc:
+                log.warning("%s not read: %s", self._ota_path, exc)
         # CR44: connection logbook
         self.logbook = Logbook(cfg.data_dir / "connlog.db")
         try:                                      # CR78: chat history with other TBClients
@@ -736,6 +749,50 @@ class ClientCore(LoginMixin, BoardMixin, GamesMixin):
                 continue
             if a or b:
                 self.changed()
+            self.save_ota()
+
+    def _callbook_for(self, ota: dict | None) -> dict | None:
+        """CR150: name, QTH, locator, country of the stations on screen (from the cache;
+        missing ones are looked up in the background). None = no callbook configured."""
+        if not self.callbook.on:
+            return None
+        calls = {c.target for c in self.channels.values() if c.target}
+        if ota:
+            calls.update(ota["ops"])
+            calls.update(c["call"] for c in ota["chases"])
+            calls.update(w["call"] for w in ota["worked"])
+            calls.update(h["call"] for h in ota["others"])
+        out = {}
+        for c in calls:
+            rec = self.callbook.get(c)
+            if rec is None:
+                self.callbook.want(c)
+            else:
+                out[cb_base(c)] = rec
+        return {"service": self.callbook.service, "error": self.callbook.error, "calls": out}
+
+    def callbook_names(self) -> dict:
+        """CR150: everything in the callbook cache, for the ADIF export."""
+        return {c: e for c, e in self.callbook.cache.items() if not e.get("miss")}
+
+    def save_ota(self) -> None:
+        """CR150: the OTA state and the APRS messages to data/tbclient/ota.json - only when
+        something changed, written atomically."""
+        if self.ota is None:
+            return
+        try:
+            data = self.ota.dump()
+            at = data.pop("at")                  # the time alone is no reason to write
+            text = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
+            if text == self._ota_saved:
+                return
+            tmp = self._ota_path.with_suffix(".tmp")
+            tmp.write_text(json.dumps({**data, "at": at}, ensure_ascii=False, separators=(",", ":")),
+                           encoding="utf-8")
+            tmp.replace(self._ota_path)
+            self._ota_saved = text
+        except (OSError, TypeError, ValueError) as exc:
+            log.warning("%s not written: %s", self._ota_path, exc)
 
     def ota_act(self, act: str, arg: str, text: str) -> str | None:
         """CR148: a button of the APRS OTA view or a message to another station."""
@@ -1221,7 +1278,8 @@ class ClientCore(LoginMixin, BoardMixin, GamesMixin):
             "lang": self.game_lang(),                                   # CR129: the games
             "fc_ok": "FC" in self.caps and self.handshake_done,          # CR72
             "forecast": self.forecast,
-            "ota": self.ota.snapshot() if self.ota is not None else None,   # CR148
+            "ota": (ota := self.ota.snapshot() if self.ota is not None else None),   # CR148
+            "cb": self._callbook_for(ota),                                 # CR150
             "aprs_pos": self.aprs_position() is not None,
             "ui": "UI" in self.caps,
             "boards": self.boards, "board": self.board,
@@ -1393,6 +1451,7 @@ class ClientCore(LoginMixin, BoardMixin, GamesMixin):
             return
         poller = asyncio.ensure_future(self._poll_outstanding())
         aprs_t = asyncio.ensure_future(self._poll_aprs())          # CR148
+        cb_t = asyncio.ensure_future(self.callbook.run(self.changed)) if self.callbook.on else None
         qpoll = asyncio.ensure_future(self._poll_peer_quality())
         udp = asyncio.ensure_future(self.udp.run()) if self.udp is not None else None
         try:
@@ -1400,6 +1459,9 @@ class ClientCore(LoginMixin, BoardMixin, GamesMixin):
         finally:
             poller.cancel()
             aprs_t.cancel()
+            if cb_t is not None:
+                cb_t.cancel()
+            self.save_ota()
             qpoll.cancel()
             if udp is not None:
                 udp.cancel()

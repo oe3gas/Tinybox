@@ -265,6 +265,8 @@ function renderTop() {
   if (!mon && c.via && c.via.length) {           // CR71: the path, smaller
     $("tb-call").append(" ", el("span", "via", "via " + c.via.join(",")));
   }
+  const cbt = !mon && c.target ? cbInfo(c.target) : "";   // CR150: name from the callbook
+  if (cbt) $("tb-call").append(" ", el("span", "via", cbt));
   $("tb-call").classList.toggle("dim", st === "disconnecting" || mon);
   $("btn-disc").classList.toggle("hidden", mon || st === "offline" || st === "disconnecting");
   $("btn-disc").title = st === "connecting" ? "Stop connecting" : "Disconnect";

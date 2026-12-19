@@ -26,6 +26,7 @@ TEXT_MAX = 67                    # APRS 1.01: message text up to 67 characters
 DUP_SEC = 1800                   # the same message number from the same station: once
 ACK_AGAIN_SEC = 20               # a copy over another digi within this: no second ack
 HISTORY_MAX = 200
+RESUME_SEC = 300                 # after a restart, unacked messages younger than this go on
 _TEXT_OK = re.compile(r"^[\x20-\x7e]{1,67}$")      # printable ASCII; | ~ { not allowed
 _ADDR = re.compile(r"^[A-Z0-9]{1,6}(?:-[0-9A-Z]{1,2})?$")
 _INNER = re.compile(r"^([A-Z0-9-]{1,9})>([A-Z0-9-]{1,9})((?:,[A-Z0-9*-]{1,10})*):(.*)$", re.S)
@@ -151,6 +152,42 @@ class Messenger:
         o.acked_at = now
         self._set_state(num, o.state)
         return True
+
+    # --- keep over a restart (CR150) ----------------------------------------------------
+    def dump(self) -> dict:
+        return {"num": self._num, "history": self.history,
+                "out": {k: vars(o) for k, o in self.out.items()},
+                "seen": [[list(k), v] for k, v in self._seen.items()]}
+
+    def load(self, data: dict) -> int:
+        """A saved state. Unacked messages younger than RESUME_SEC are sent on, older ones
+        become "no ack (restart)". Returns how many were still unacked."""
+        now = self.now()
+        if isinstance(data.get("num"), int):
+            self._num = max(self._num, data["num"] % 99999)
+        self.history = [h for h in data.get("history", []) if isinstance(h, dict)][-HISTORY_MAX:]
+        unacked = 0
+        for k, o in (data.get("out") or {}).items():
+            try:
+                o = Out(**{f: o[f] for f in ("to", "text", "num", "sent_at", "tries", "state",
+                                             "next_at", "acked_at") if f in o})
+            except (TypeError, KeyError):
+                continue
+            if o.state == "sent":
+                unacked += 1
+                if now - o.sent_at < RESUME_SEC:
+                    o.next_at = min(o.next_at, now + 5)
+                else:
+                    o.state = "failed"
+                    self._set_state(o.num, "restart")
+            self.out[str(k)] = o
+        for item in data.get("seen", [])[-500:]:
+            try:
+                (src, key), at = item
+                self._seen[(str(src), str(key))] = float(at)
+            except (TypeError, ValueError):
+                continue
+        return unacked
 
     # --- history for the GUI -----------------------------------------------------------
     def _log(self, way: str, call: str, text: str, num: str, at: float, **extra) -> None:

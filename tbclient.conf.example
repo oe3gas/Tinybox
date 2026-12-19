@@ -61,6 +61,13 @@ path         = WIDE2-1         # path of messages and position reports (fixed st
 # symbol     = /-              # APRS symbol, table + code (/- = house)
 #                              # A position report goes out only on demand - never on a timer.
 
+[callbook]                     # CR150: first name and QTH next to the calls (OTA, channels, ADIF)
+# service    = hamqth          # hamqth (free, hamqth.com) | qrz (QRZ XML subscription) | empty = off
+# api_key    = hqk_...         # HamQTH: Settings > Apps and API keys - the recommended way
+# user       = OE3GAS          # HamQTH without api_key, or QRZ: user name ...
+# password   =                 # ... and password. Stays on this PC, goes only over HTTPS to the
+#                              # service. Kept: name, QTH, locator, country - nothing else.
+
 [web]
 host         = 0.0.0.0         # 0.0.0.0 = reachable in the LAN (no login, PLANUNG.md 29.6 AR3)
 port         = 7744

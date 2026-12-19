@@ -440,7 +440,7 @@ class WebServer:
             return 200, data, "text/csv; charset=utf-8", disp
         rows = list(reversed(self.core.logbook.rows(connected_only=True)))
         data = connlog.to_adif(rows, cfg.mycall, "TBClient", VERSION, locator=cfg.locator,
-                               operator=cfg.mycall).encode("utf-8")
+                               operator=cfg.mycall, names=self.core.callbook_names()).encode("utf-8")
         return 200, data, "text/plain; charset=us-ascii", disp
 
     def _mail(self, action: str, data: dict):

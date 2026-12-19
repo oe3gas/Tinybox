@@ -240,5 +240,131 @@ class CoreTests(unittest.TestCase):
         asyncio.run(scenario())
 
 
+
+class PersistTests(unittest.TestCase):
+    """CR150: the OTA state over a restart; a new chase never touches Worked."""
+
+    def make(self, clock, sent):
+        m = am.Messenger(ME, lambda i: sent.append(i), now=clock)
+        return OtaSession(m, lambda: None, now=clock)
+
+    def test_round_trip(self):
+        import json
+        clock, sent = Clock(), []
+        ota = self.make(clock, sent)
+        ota.command("chase", "DB1EPO-5")
+        ota.heard(ota.msg.heard("OE3XWJ-10", bot("DE DB1EPO-5 QSL tnx fer QSO 73", 1)))
+        ota.command("chase", "DL7PJ-15")                     # not acked yet
+        clock.t += 30
+        data = json.loads(json.dumps(ota.dump()))           # as on disk
+        clock.t += 60                                       # a quick restart
+        sent2 = []
+        ota2 = self.make(clock, sent2)
+        ota2.load(data)
+        self.assertEqual([w["call"] for w in ota2.worked], ["DB1EPO-5"])
+        self.assertEqual(list(ota2.chases), ["DL7PJ-15"])
+        self.assertFalse(ota2.chases["DL7PJ-15"]["armed"])  # no automatic report after a restart
+        self.assertEqual(ota2.restored["unacked"], 2)       # neither CHASE was acked here
+        clock.t += 6
+        ota2.msg.tick()
+        self.assertTrue(sent2 and sent2[-1].startswith(b":OTA      :CHASE DL7PJ-15{"))   # sent on
+
+    def test_old_unacked_become_restart(self):
+        clock, sent = Clock(), []
+        ota = self.make(clock, sent)
+        ota.command("ping")
+        data = ota.dump()
+        clock.t += am.RESUME_SEC + 1
+        ota2 = self.make(clock, [])
+        ota2.load(data)
+        self.assertEqual(ota2.msg.history[-1]["state"], "restart")
+        self.assertFalse(ota2.msg.tick())
+
+    def test_bad_file_is_ignored(self):
+        ota = self.make(Clock(), [])
+        for bad in (None, [], {"v": 99}, {"v": 1, "chases": "x", "worked": [1, "a"], "msg": []}):
+            ota.load(bad)
+        self.assertEqual(ota.worked, [])
+
+    def test_chase_again_keeps_worked(self):
+        clock, sent = Clock(), []
+        ota = self.make(clock, sent)
+        ota.command("chase", "DB1EPO-5")
+        ota.heard(ota.msg.heard("OE3XWJ-10", bot("DE DB1EPO-5 QSL 73", 1)))
+        clock.t += 61
+        ota.command("chase", "DB1EPO-5")
+        snap = ota.snapshot()
+        self.assertEqual(([c["call"] for c in snap["chases"]], [w["call"] for w in snap["worked"]]),
+                         (["DB1EPO-5"], ["DB1EPO-5"]))
+
+
+class CallbookTests(unittest.TestCase):
+    """CR150: callbook lookups - only name, QTH, locator, country are kept."""
+
+    HAMQTH = {"callsign": "DL7PJ", "nick": "Peter", "name": "Peter Example", "qth": "Meulenwald",
+              "country": "Germany", "email": "x@example.org", "birthYear": 1960,
+              "location": {"lat": 50.1, "lon": 6.6, "grid": "JN39JV"},
+              "address": {"street": ["Secret 1"], "city": "Somewhere"}}
+
+    def test_parse_hamqth_keeps_four_fields(self):
+        from tbclient.callbook import parse_hamqth
+        r = parse_hamqth(self.HAMQTH)
+        self.assertEqual(r, {"name": "Peter", "qth": "Meulenwald", "grid": "JN39JV", "country": "Germany"})
+        hidden = parse_hamqth({**self.HAMQTH, "nick": None, "name": None, "location": {"grid": "<b>"}})
+        self.assertEqual((hidden["name"], hidden["grid"]), ("", ""))
+
+    def test_parse_qrz(self):
+        from tbclient.callbook import parse_qrz
+        xml = (b'<?xml version="1.0"?><QRZDatabase version="1.34" xmlns="http://xmldata.qrz.com">'
+               b"<Callsign><call>OK2MIT</call><fname>MICHAL J</fname><addr1>street</addr1>"
+               b"<addr2>Praha</addr2><grid>JO70fd</grid><country>Czech Republic</country>"
+               b"</Callsign><Session><Key>k</Key></Session></QRZDatabase>")
+        self.assertEqual(parse_qrz(xml), {"name": "Michal", "qth": "Praha", "grid": "JO70fd",
+                                          "country": "Czech Republic"})
+
+    def test_base_and_cache(self):
+        import asyncio
+        import tempfile
+        from pathlib import Path
+        from tbclient.callbook import Callbook, base
+        self.assertEqual((base("OE3GAS-10"), base("OE/DL7PJ/P"), base("dl7pj-15")),
+                         ("OE3GAS", "DL7PJ", "DL7PJ"))
+
+        async def scenario():
+            with tempfile.TemporaryDirectory() as tmp:
+                cb = Callbook("hamqth", Path(tmp) / "cb.json", key="hqk_x")
+                asked = []
+                cb._lookup = lambda c: asked.append(c) or ({"name": "Peter", "qth": "", "grid": "", "country": ""}
+                                                           if c == "DL7PJ" else None)
+                cb.want("DL7PJ-15")
+                cb.want("DL7PJ-9")                       # the same station: once
+                cb.want("NOCALL!")
+                task = asyncio.ensure_future(cb.run(lambda: None))
+                cb.want("XX9XX")
+                for _ in range(100):
+                    await asyncio.sleep(0.05)
+                    if len(asked) == 2:
+                        break
+                task.cancel()
+                self.assertEqual(asked, ["DL7PJ", "XX9XX"])
+                self.assertEqual(cb.get("DL7PJ-15")["name"], "Peter")
+                self.assertIsNone(cb.get("XX9XX"))       # not found: remembered as a miss
+                cb.want("XX9XX")
+                self.assertEqual(cb.queue, [])           # not asked again for a week
+                again = Callbook("hamqth", Path(tmp) / "cb.json", key="hqk_x")
+                self.assertEqual(again.get("DL7PJ")["name"], "Peter")   # from the file
+
+        asyncio.run(scenario())
+
+    def test_adif_gets_name(self):
+        from prcore import connlog
+        row = {"call": "DL7PJ-15", "start": "2026-12-19T18:45:00Z", "end": "2026-12-19T18:50:00Z"}
+        out = connlog.to_adif([row], "OE3GAS-10", "TBClient", "x",
+                              names={"DL7PJ": {"name": "Jürgen", "qth": "Köln", "grid": "JO30"}})
+        self.assertIn("<NAME:6>Jurgen", out)
+        self.assertIn("<QTH:4>Koln", out)
+        self.assertIn("<GRIDSQUARE:4>JO30", out)
+
+
 if __name__ == "__main__":
     unittest.main()

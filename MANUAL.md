@@ -1110,6 +1110,26 @@ path     = WIDE2-1             ; Pfad für Nachrichten und Positionsbake (Festst
 - **Befehlsgrenzen des Bots** sind eingebaut (z. B. CQ einmal in 3 Minuten).
 - **Gerätekennung:** Der Client sendet mit dem Ziel `APZTBC` (Bereich für Experimentelles).
 - QSOs über den Bot zählen laut aprsota.org voraussichtlich nicht für POTA oder SOTA (Digipeater).
+- **Nach einem Neustart** ist der Stand wieder da (`data/tbclient/ota.json`): Verlauf, Jagden,
+  „Worked“. Unbestätigte Nachrichten jünger als 5 Minuten gehen weiter, ältere stehen als
+  „no ack (restart)“ im Verlauf. Die automatische Bake ist nach einem Neustart nie scharf.
+- **Reply** (bei „Worked“ und bei Nachrichten anderer Stationen): eine direkte APRS-Nachricht an
+  das Rufzeichen, z. B. ein Gruß nach dem QSL. Ob sie ankommt, zeigt das Ack.
+- **Chase again** bei gearbeiteten Hosts: im selben Op bringt ein zweites QSO keine neuen Punkte.
+
+**Callbook (CR150):** Vorname und QTH neben den Rufzeichen (OTA, Kopfzeile des Kanals) und im
+ADIF-Export (`NAME`, `QTH`, `GRIDSQUARE`):
+
+```ini
+[callbook]                     ; tbclient.conf
+service = hamqth               ; hamqth (kostenlos) | qrz (XML-Abo) | leer = aus
+api_key = hqk_...              ; HamQTH: Settings › Apps and API keys (empfohlen)
+; user = OE3GAS / password = ...   ; HamQTH ohne API-Schlüssel, oder QRZ
+```
+
+Gespeichert werden nur Name, QTH, Locator und Land (`data/tbclient/callbook.json`, 30 Tage).
+Schlüssel und Passwort bleiben auf diesem PC und gehen nur per HTTPS an den Dienst.
+
 
 ## 4. Verbindungsqualität messen (kisshub, CR67)
 

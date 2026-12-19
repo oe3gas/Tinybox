@@ -1,0 +1,3 @@
+- APRS OTA: Stand bleibt nach Neustart, Worked bleibt, Chase again (CR150)
+- Reply: direkte Nachricht an Host oder Station
+- Callbook (HamQTH/QRZ): Name und QTH, NAME im ADIF

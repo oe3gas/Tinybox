@@ -2,6 +2,13 @@
 
 ## Unveröffentlicht
 
+- **Client: APRS OTA – Stand, Reply, Callbook** (CR150, Client 2026.12.19.8): Verlauf, Jagden,
+  „Worked“ und offene Acks in `data/tbclient/ota.json` – nach einem Neustart wieder da (Hinweis
+  oben; junge unbestätigte Nachrichten gehen weiter, ältere „no ack (restart)“, keine automatische
+  Bake). „Worked“ ist eine eigene Liste, eine neue Jagd ändert sie nicht; „Chase again“.
+  „Reply“ schickt eine direkte APRS-Nachricht an Host oder Station. Neues `[callbook]`
+  (HamQTH-API-Schlüssel oder QRZ-XML): Vorname und QTH neben den Rufzeichen, `NAME`/`QTH`/
+  `GRIDSQUARE` im ADIF-Export; gespeichert werden nur Name, QTH, Locator, Land.
 - **Client: APRS OTA – mehrere Jagden gleichzeitig** (CR149, Client 2026.12.19.7): je Host ein Stand,
   QSL und „Now chasing“ nach dem Rufzeichen zugeordnet (vorher landete das QSL eines früheren
   Hosts in der aktuellen Jagd), Liste „Worked“, „Send position now“ jederzeit.
