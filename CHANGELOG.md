@@ -2,6 +2,10 @@
 
 ## Unveröffentlicht
 
+- **APRS-Geräteliste automatisch aktuell:** `tools/update_aprs_data.py` holt die Gerätekennungen
+  (tocalls, Mic-E) aus aprs-deviceid nach `prcore/aprs_data.json`; die GitHub Action
+  `.github/workflows/aprs-data.yml` läuft jeden Montag und committet nur bei Änderungen. Liste jetzt
+  auf Stand 19.12.2026 (480 statt 417 Kennungen).
 - **Client: APRS-Grafik** (CR144, Client 2026.12.19.2): das Rufzeichen steht über dem Symbol statt
   darunter (der Mauszeiger deckte es ab), kleiner und fett.
 - **kisshub: bekannte v2.0-Stationen** (kisshub 2026.12.19): `[kisshub] v20_calls = OE3XTC-6 OE3XTV`

@@ -55,6 +55,16 @@ git push
 Beim ersten Push öffnet sich ein Browserfenster für die GitHub-Anmeldung. Regeln für Versionen,
 News-Dateien und Change Requests: `CLAUDE.md`.
 
+## APRS-Geräteliste (automatisch)
+
+Die Gerätekennungen in `prcore/aprs_data.json` (welches Gerät hinter `APDW17`, `APEASY` … steckt)
+kommen aus aprs-deviceid. Die GitHub Action „APRS device list“ holt sie jeden Montag und committet
+nur, wenn sich etwas geändert hat – auf den PCs dann wie immer `git pull`.
+
+- Sofort: GitHub → *Actions* → „APRS device list“ → *Run workflow*.
+- Lokal: `pip install pyyaml`, dann `python tools/update_aprs_data.py` (`--check` zeigt nur, was neu ist).
+- Schlägt der Lauf fehl (Download, Format), bleibt die Datei unverändert.
+
 ## Release veröffentlichen (PLANUNG 24)
 
 Eine Version für alles: ein Release `v1.1.0` gilt für TinyBox, TBClient, brocastd und kisshub.
