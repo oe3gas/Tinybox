@@ -92,6 +92,24 @@ class KissPortTest(unittest.TestCase):
         self.assertEqual(p.links, {})
         self.assertEqual(p.events[-1][:2], ("OE3TEC", "disconnected"))
 
+    def test_hub_v20_calls_start_with_sabm(self) -> None:
+        """kisshub [kisshub] v20_calls: these stations get SABM at once."""
+        p = Port()
+        status = {"radio": {"v20_calls": ["OE3XTC-6", "oe3xtv-0", "OE1ABC-*"]}}
+        self.assertIn("v20_calls", p.apply_hub_status(status))
+        self.assertEqual(p.apply_hub_status(status), {})          # nothing new
+        for call, kind in (("OE3XTC-6", "SABM"), ("OE3XTV", "SABM"), ("OE1ABC-7", "SABM"),
+                           ("OE3XTC-5", "SABME"), ("OE3TEC", "SABME")):
+            link = p.open_link(call)
+            link.connect(p.now())
+            p.service(link)
+            self.assertEqual(p.sent[-1].kind, kind, call)
+        # an older kisshub without the list keeps it; an empty list clears it
+        self.assertEqual(p.apply_hub_status({"radio": {}}), {})
+        self.assertTrue(p.known_v20("OE3XTC-6"))
+        p.apply_hub_status({"radio": {"v20_calls": []}})
+        self.assertFalse(p.known_v20("OE3XTC-6"))
+
 
 if __name__ == "__main__":
     unittest.main()

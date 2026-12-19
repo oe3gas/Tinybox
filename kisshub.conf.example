@@ -43,6 +43,10 @@
 
 [kisshub]
 profile = pk232            ; default when started without -p
+; v20_calls = OE3XTC-6 OE3XTV  ; stations known to speak only AX.25 v2.0: TinyBox and the
+                           ; client call them with SABM at once, not SABME first (no wait
+                           ; for DM / the SABME tries). CALL-* = every SSID, CALL = SSID 0.
+                           ; For all TNC sections; goes out with the status query
 
 [server]
 port   = 8101              ; not 8001: that is Direwolf's KISS port

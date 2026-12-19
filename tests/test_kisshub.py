@@ -938,6 +938,17 @@ class RadioValuesTests(unittest.TestCase):
         self.assertEqual((r["air_baud"], r["txdelay_ms"], r["profile"]), (350, 2700, "vara-fm"))
         self.assertEqual(r["ax25"]["t2_sec"], 0.3)
         self.assertEqual(r["source"]["max_lead_ms"], "kisshub.conf [vara-fm]")
+        self.assertEqual(r["v20_calls"], [])
+
+    def test_v20_calls(self):
+        """[kisshub] v20_calls: stations without v2.2, in the radio block."""
+        text = EXAMPLE.replace("profile = pk232 ", "profile = pk232\nv20_calls = oe3xtv-0, OE3XTC-6 OE1ABC-* ")
+        cfg = load_conf(text)
+        self.assertEqual(cfg.hub.v20_calls, ("OE1ABC-*", "OE3XTC-6", "OE3XTV"))
+        self.assertIn(("v2.0 stations", "OE1ABC-* OE3XTC-6 OE3XTV", "(SABM instead of SABME)"),
+                      hubconfig.radio_lines(cfg))
+        with self.assertRaises(hubconfig.ConfigError):
+            load_conf(EXAMPLE.replace("profile = pk232 ", "profile = pk232\nv20_calls = QST "))
 
 
 class OneConfTests(unittest.TestCase):

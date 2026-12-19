@@ -210,11 +210,24 @@ function endedText(c) {
 
 function topStatus() {
   const c = curCh();
-  if (activeCh === 0) {
-    const q = (S.channels || []).filter((x) => x.outstanding !== null && x.state === "online")
-      .map((x) => `${x.n}: ${x.outstanding}`);
-    return radioText() + ` · ${S.monitor_n} frames` + (q.length ? ` · waiting to send ${q.join(", ")}` : "");
-  }
+  if (activeCh === 0) return monitorStatus();
+  const s = channelStatus(c), tnc = c.link === "axudp" ? "" : kissVia();
+  return tnc && !s.includes(tnc) ? `${s} · ${tnc}` : s;
+}
+
+// the KISS way on every channel, not only on the monitor: "TM-D710 via KISS"
+function kissVia() {
+  const r = S.radio || {};
+  return r.via === "kiss" && r.up && r.tnc ? `${r.tnc} via KISS` : "";
+}
+
+function monitorStatus() {
+  const q = (S.channels || []).filter((x) => x.outstanding !== null && x.state === "online")
+    .map((x) => `${x.n}: ${x.outstanding}`);
+  return radioText() + ` · ${S.monitor_n} frames` + (q.length ? ` · waiting to send ${q.join(", ")}` : "");
+}
+
+function channelStatus(c) {
   if (c.state === "connecting") {
     const secs = Math.round(c.state_age + (performance.now() - stateRecv) / 1000);
     return `connecting · ${secs} s`;

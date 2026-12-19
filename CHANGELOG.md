@@ -2,6 +2,12 @@
 
 ## Unveröffentlicht
 
+- **kisshub: bekannte v2.0-Stationen** (kisshub 2026.12.19): `[kisshub] v20_calls = OE3XTC-6 OE3XTV`
+  (auch `CALL-*`). TinyBox und Client übernehmen die Liste aus der Statusabfrage und rufen diese
+  Stationen gleich mit SABM statt erst SABME. Startblock zeigt „v2.0 stations“.
+- **Client: KISS-Weg auf allen Kanälen** (CR143, Client 2026.12.19): die Statuszeile der Verbindungs-
+  kanäle zeigt wie der Monitor, über welchen TNC kisshub sendet (z. B. „offline · TM-D710 via KISS“).
+
 - **Web-GUI: Token-Anmeldung optional** (`[web] token_login`, Standard `no`): ohne Eintrag öffnet sich
   die Sysop-Web-GUI ohne Login-Link (nur Loopback, CSRF- und Host-Prüfung bleiben); mit `yes` wie bisher
   nur mit dem Token aus `data/web.token`.

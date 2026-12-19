@@ -125,6 +125,7 @@ class HubCfg:
     profile: str = "generic"
     sources: dict = field(default_factory=dict)   # value -> where it came from
     ax25: dict = field(default_factory=dict)      # AX.25 recommendation (paclen, maxframe ... of the TNC section)
+    v20_calls: tuple = ()            # [kisshub] v20_calls: stations without v2.2 - called with SABM
     # profile modem73: fixed air time per frame (txdelay = lead + frame); a frame queued
     # behind another goes out in the same key-up and adds frame_sec (frame + 200 ms gap)
     frame_sec: float = 0.0           # 0 = air time by bytes (HDLC TNCs, VARA)
@@ -388,7 +389,8 @@ class Hub:
         return {"profile": c.profile, "air_baud": c.air_baud,
                 "txdelay_ms": round(c.txdelay_sec * 1000),
                 "max_lead_ms": round(c.max_lead_sec * 1000),
-                "ax25": dict(c.ax25), "source": dict(c.sources)}
+                "ax25": dict(c.ax25), "source": dict(c.sources),
+                "v20_calls": list(c.v20_calls)}
 
     async def _status_client(self, reader: asyncio.StreamReader,
                              writer: asyncio.StreamWriter) -> None:

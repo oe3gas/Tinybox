@@ -9,6 +9,7 @@ from pathlib import Path
 
 from prcore.conf import ConfigError, get_value  # one error class for all programs (R7)
 from prcore import direwolfconf, kiss, release, termcolor
+from prcore.calls import plausible_call
 
 from . import modem73 as m73
 from .hub import HubCfg
@@ -66,7 +67,7 @@ TYPE_KEYS = {"tnc": (),
                       "vara_host", "vara_cmd_port", "vara_sn_window_ms"),
              "direwolf": ("direwolf_conf",),
              "modem73": m73.KEYS}
-GLOBAL_KEYS = {"kisshub": ("profile",),
+GLOBAL_KEYS = {"kisshub": ("profile", "v20_calls"),
                "server": ("port", "listen", "status_port"),
                "log": ("level", "file", "trace", "status_every_sec", "links_file"),
                "console": ("color",),
@@ -316,6 +317,7 @@ def load(path: str | Path, profile_name: str | None = None) -> Config:
                  status_every_sec=gget("log", "status_every_sec", 600, int),
                  status_port=gget("server", "status_port", port + 1, int),
                  profile=profile.name, sources=sources, ax25=ax25,
+                 v20_calls=v20_calls(gget("kisshub", "v20_calls", "")),
                  links_file=named(gget("log", "links_file", "kisshub-links.jsonl")),
                  vara_monitor=get("vara_monitor", False, bool) if vara else False,
                  vara_host=get("vara_host", host) if vara else host,
@@ -338,6 +340,21 @@ def load(path: str | Path, profile_name: str | None = None) -> Config:
                   color=_color(gget("console", "color", "auto")),
                   update_check=_update(cp).check, data_dir=path.resolve().parent / "data",
                   modem73=mcfg)
+
+
+def v20_calls(text: str) -> tuple:
+    """[kisshub] v20_calls: stations known to speak only AX.25 v2.0. TinyBox and the
+    client call them with SABM at once instead of SABME (status query, "radio").
+    'OE3XTC-6 OE3XTV, OE1ABC-*' -> ('OE1ABC-*', 'OE3XTC-6', 'OE3XTV'); CALL-* = every SSID,
+    CALL alone = SSID 0."""
+    out = set()
+    for c in text.replace(",", " ").upper().split():
+        c = c[:-2] if c.endswith("-0") else c
+        base = c[:-2] if c.endswith("-*") else c
+        if not plausible_call(base):
+            raise ConfigError(f"[kisshub] v20_calls: '{c}' is not a callsign")
+        out.add(c)
+    return tuple(sorted(out))
 
 
 def _check_required(name: str, ptype: str, keys: dict) -> None:
@@ -408,6 +425,8 @@ def radio_lines(cfg: Config) -> list[tuple]:
              ("AX.25 recommendation", ", ".join(f"{k} {v}" for k, v in h.ax25.items()),
               "(for TinyBox and client)" if ax_src == here
               else f"({ax_src}; for TinyBox and client)")]
+    if h.v20_calls:
+        lines.append(("v2.0 stations", " ".join(h.v20_calls), "(SABM instead of SABME)"))
     if cfg.direwolf:
         lines.insert(0, ("direwolf.conf", cfg.direwolf))
     if m is not None:

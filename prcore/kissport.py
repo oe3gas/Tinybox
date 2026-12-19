@@ -15,7 +15,8 @@ What it does for both:
     - one transmitter for all links: every frame sent or heard pauses the
       other links for its airtime
     - stations that answered SABME with DM are remembered (v20) and called
-      with SABM the next time
+      with SABM the next time; so are the ones in kisshub's [kisshub] v20_calls
+      (status query, hub_v20) - from the first connect on
     - kisshub's status page (fetch_hub_status, poll_hub)
 
 What each side adds, by overriding the hooks:
@@ -67,6 +68,7 @@ class KissPort:
         self.connected = self.kiss.connected      # set while KISS-TCP is up
         self.links: dict[str, Ax25Link] = {}      # remote call -> its link
         self.v20: set[str] = set()                # answered SABME with DM: call with SABM
+        self.hub_v20: frozenset[str] = frozenset()  # kisshub [kisshub] v20_calls (CALL, CALL-*)
         self._kick = asyncio.Event()
 
     @staticmethod
@@ -80,7 +82,18 @@ class KissPort:
         """CR70: take kisshub's radio values for links opened from now on.
         Returns the fields that changed ({} = nothing new)."""
         self.link_cfg, changed = hub_link_cfg(self.link_cfg, status, fixed)
+        calls = hub_v20_calls(status)
+        if calls is not None and calls != self.hub_v20:
+            self.hub_v20 = calls
+            changed = {**changed, "v20_calls": " ".join(sorted(calls)) or "-"}
         return changed
+
+    def known_v20(self, remote: str) -> bool:
+        """Call this station with SABM at once (learned or from kisshub's list)?"""
+        remote = norm_call(remote)
+        if remote in self.v20 or remote in self.hub_v20:
+            return True
+        return remote.split("-", 1)[0] + "-*" in self.hub_v20
 
     def on_heard(self, data: bytes, peeked: tuple | None, target: Ax25Link | None) -> None:
         """Every frame heard. peeked: (dest, src, path, repeated) or None if the
@@ -140,7 +153,7 @@ class KissPort:
         """A new link for an outgoing connect (registered; call link.connect())."""
         remote = norm_call(remote)
         link = Ax25Link(self.mycall, remote, path=[norm_call(v) for v in via or []],
-                        cfg=self.link_cfg, now=self.now(), peer_v20=remote in self.v20)
+                        cfg=self.link_cfg, now=self.now(), peer_v20=self.known_v20(remote))
         self.links[remote] = link
         return link
 
@@ -299,6 +312,21 @@ def hub_link_cfg(base: LinkCfg, status: dict | None,
     if "paclen" in changed:
         cfg = dataclasses.replace(cfg, max_rx_info=max(cfg.max_rx_info, cfg.paclen))
     return cfg, changed
+
+
+def hub_v20_calls(status: dict | None) -> frozenset[str] | None:
+    """kisshub's [kisshub] v20_calls from the radio block; None = kisshub does not
+    send the list (older version) - keep what we have."""
+    radio = (status or {}).get("radio")
+    calls = radio.get("v20_calls") if isinstance(radio, dict) else None
+    if not isinstance(calls, list):
+        return None
+    out = set()
+    for c in calls:
+        if isinstance(c, str) and c.strip():
+            c = c.strip().upper()
+            out.add(c if c.endswith("-*") else norm_call(c))
+    return frozenset(out)
 
 
 def describe_changes(changed: dict) -> str:

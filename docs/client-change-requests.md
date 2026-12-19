@@ -6083,3 +6083,17 @@ PTT); die Steuerkonsole zeigt das, der Client nicht. Die Version eines Original-
 - CSS: `#app.peer-ch #nav .sec-chat, .sec-bul { display: none }`. Mail und Station bleiben.
 - Die Ordnerliste der Mailansicht am Handy (`mvf-list`) ist unverändert.
 
+## CR143 – KISS-Weg in der Statuszeile aller Kanäle (✅ 19.12.2026, Client 2026.12.19)
+
+### Wunsch (OE3GAS, 19.12.2026)
+
+- Der Monitor (Kanal 0) zeigt oben „TM-D710 ready via KISS · 8 frames“. Auf den Verbindungskanälen
+  steht nur „offline“ bzw. „connected“ – dort fehlt, wie kisshub angebunden ist.
+
+### Umsetzung
+
+- `topStatus()` (channels.js) aufgeteilt in `monitorStatus()` und `channelStatus()`; auf den
+  Kanälen hängt `kissVia()` „· <TNC> via KISS“ an (nur bei `via kiss`, kisshub erreichbar und TNC
+  bekannt; nicht bei AXUDP-Verbindungen). Ist kisshub nicht erreichbar, bleibt die Meldung wie bisher.
+- Dazu kisshub 2026.12.19: `[kisshub] v20_calls` – bekannte v2.0-Stationen werden gleich mit SABM
+  gerufen (prcore/kissport.py `known_v20`, Liste aus dem Radio-Block der Statusabfrage).

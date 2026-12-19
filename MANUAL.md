@@ -392,6 +392,7 @@ txdelay_ms    = 800
 | Abschnitt | Schlüssel | Bedeutung |
 |---|---|---|
 | `[kisshub]` | `profile` | Standard-TNC ohne `-p` |
+| `[kisshub]` | `v20_calls` | Stationen, die nur AX.25 v2.0 können: TinyBox und Client rufen sie gleich mit SABM statt SABME (3.6) |
 | `[server]` | `port` | KISS-TCP für TinyBox, Client, brocastd (Standard 8101) |
 | `[log]` | `level`, `file`, `trace`, `status_every_sec`, `links_file` | Logging, Links-Datei (Kapitel 4) |
 | `[console]` | `color` | Farben im Fenster |
@@ -799,6 +800,20 @@ v20_digi_paclen = 128          ; längster I-Frame über sie
 
 Alle anderen Digis gelten als v2.2 (aktuelle Digis laufen meist über Software-TNC), wie bei
 Direwolf (`V20`). Bei AGW entscheidet Direwolf selbst.
+
+**v2.0-Stationen** (über kisshub): Gegenstationen, die selbst nur v2.0 können, beantworten SABME
+mit DM oder gar nicht – erst nach den SABME-Versuchen folgt SABM. Stehen sie in der `kisshub.conf`,
+ruft man sie sofort mit SABM:
+
+```ini
+[kisshub]
+v20_calls = OE3XTC-6 OE3XTV    ; CALL-* = alle SSIDs, CALL allein = SSID 0
+```
+
+TinyBox und Client holen die Liste mit der kisshub-Statusabfrage (wie die Funkwerte, CR70) –
+in ihren eigenen conf-Dateien ist nichts einzutragen. Die Startzeilen von kisshub zeigen sie
+unter „v2.0 stations“. Wer ohne Eintrag einmal mit v2.0 geantwortet hat, wird bis zum Neustart
+ohnehin gleich mit SABM gerufen.
 
 ---
 

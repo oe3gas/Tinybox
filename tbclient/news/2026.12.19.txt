@@ -1,0 +1,2 @@
+- Statuszeile: TNC via KISS auch auf den Kanaelen (CR143)
+- v2.0-Stationen aus kisshub.conf: Connect gleich mit SABM
