@@ -6142,3 +6142,15 @@ PTT); die Steuerkonsole zeigt das, der Client nicht. Die Version eines Original-
 - Oberfläche: Bezeichnungen wie oben, Spalte „Hint“, Filter „potential savings“.
 - Tests: `tests/test_aprsstats.py` (`AirtimeImprovementTests`).
 
+## CR146 – Titel im Browser-Reiter „TinyBox Client“ (✅ 19.12.2026, Client 2026.12.19.4)
+
+### Wunsch (OE3GAS, 19.12.2026)
+
+- Der Browser-Reiter soll „TinyBox Client“ heißen statt „TinyBox“.
+
+### Umsetzung
+
+- `index.html` `<title>`, `renderMail()` in `chat.js` (`document.title`), `manifest.json` `name`
+  (installierte App; `short_name` unter dem Symbol bleibt „TinyBox“).
+- Das „(n)“ davor bleibt: die Zahl der ungelesenen Mails in der Mailbox.
+

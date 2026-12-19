@@ -123,7 +123,7 @@ function renderMail() {
   }
   $("mb-sync").disabled = !!(S.sync && S.sync.running);
   const unread = S.mailbox ? S.mailbox.unread : 0;
-  document.title = (unread ? `(${unread}) ` : "") + "TinyBox";
+  document.title = (unread ? `(${unread}) ` : "") + "TinyBox Client";   // (n) = unread mails
 }
 
 /* Newer client (CR18). Two cases:

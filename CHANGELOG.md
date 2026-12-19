@@ -2,6 +2,8 @@
 
 ## Unveröffentlicht
 
+- **Client: Titel im Browser-Reiter „TinyBox Client“** (CR146, Client 2026.12.19.4); davor wie bisher
+  „(n)“ = ungelesene Mails.
 - **APRS-Statistik: „Airtime improvement“ statt „Sins“** (CR145, Client 2026.12.19.3): Hinweise statt
   Anklage. Genannt wird nur, wer ≥ 2 % der Sendezeit belegt und außerhalb der üblichen Empfehlungen
   liegt (SmartBeaconing, WB4APR, New-N/Cavtat): fahrend erst unter 10 s oder bei kaum Strecke je
