@@ -6154,3 +6154,17 @@ PTT); die Steuerkonsole zeigt das, der Client nicht. Die Version eines Original-
   (installierte App; `short_name` unter dem Symbol bleibt „TinyBox“).
 - Das „(n)“ davor bleibt: die Zahl der ungelesenen Mails in der Mailbox.
 
+## CR147 – APRS-Grafik: Pfeilspitzen im Verhältnis zur Kante (✅ 19.12.2026, Client 2026.12.19.5)
+
+### Wunsch (OE3GAS, 19.12.2026)
+
+- Die Pfeilspitzen sind im Verhältnis zu den Kanten zu klein.
+
+### Umsetzung
+
+- `aprsgraph.js`: Spitze 6 + 2,2 × Linienstärke (px), je Größe ein Marker (auf 0,5 px gerundet);
+  die Linie endet vor der Spitze (80 % der Spitze), die Spitze berührt wie bisher die Bubble.
+  Im Zeitregler wächst und schrumpft die Spitze mit der Linie.
+- Kantenstärke unverändert: 1,2 + 6,5 × √(Frames der Kante / Frames der stärksten Kante) im
+  Zeitfenster bzw. Filter; die Helligkeit kommt vom Pfad (WIDE1 kräftig, WIDE2 blass, Flood gestrichelt).
+

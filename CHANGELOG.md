@@ -2,6 +2,7 @@
 
 ## Unveröffentlicht
 
+- **Client: APRS-Grafik – Pfeilspitzen passend zur Linienstärke** (CR147, Client 2026.12.19.5).
 - **Client: Titel im Browser-Reiter „TinyBox Client“** (CR146, Client 2026.12.19.4); davor wie bisher
   „(n)“ = ungelesene Mails.
 - **APRS-Statistik: „Airtime improvement“ statt „Sins“** (CR145, Client 2026.12.19.3): Hinweise statt

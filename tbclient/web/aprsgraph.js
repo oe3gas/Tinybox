@@ -447,10 +447,21 @@ const AprsGraph = (() => {
     // the drawing
     const svg = sv("svg", { viewBox: `0 0 ${W} ${H}`, class: "gr-svg", role: "img", "aria-label": "APRS network graph" });
     const defs = sv("defs");
-    const mk = sv("marker", { id: "gr-arrow", viewBox: "0 0 10 10", refX: "9", refY: "5", markerWidth: "9", markerHeight: "9", markerUnits: "userSpaceOnUse", orient: "auto" });
-    mk.append(sv("path", { d: "M0,0L10,5L0,10z", fill: "var(--muted)" }));
-    defs.append(mk);
     svg.append(defs);
+    // CR147: the arrow head grows with the line (one marker per size). The line ends before
+    // the tip: ARROW_BACK of the head lies over the line, the tip touches the bubble.
+    const ASZ = (w) => Math.round((6 + 2.2 * w) * 2) / 2;
+    const ARROW_BACK = 0.8;                  // tip ahead of the line end, share of the head size
+    const arrow = (w) => {
+      const s = ASZ(w), id = "gr-arrow-" + String(s).replace(".", "_");
+      if (!defs.querySelector("#" + id)) {
+        const mk = sv("marker", { id, viewBox: "0 0 10 10", refX: "2", refY: "5", markerWidth: s, markerHeight: s,
+                                  markerUnits: "userSpaceOnUse", orient: "auto" });
+        mk.append(sv("path", { d: "M0,0L10,5L0,10z", fill: "var(--muted)" }));
+        defs.append(mk);
+      }
+      return `url(#${id})`;
+    };
     const bg = sv("g"), gl = sv("g"), gn = sv("g"), gt = sv("g");   // gt: ring labels on top (CR102)
     svg.append(bg, gl, gn, gt);
     const txt = (x, y, s, anchor) => { const t = sv("text", { x, y, class: "gr-bgtext", "text-anchor": anchor || "start" }); t.textContent = s; return t; };
@@ -471,8 +482,9 @@ const AprsGraph = (() => {
     background();
     const edges = [...links.values()].filter((l) => vis(l) && l.b !== g.me);   // CR102: none to us
     const epaths = edges.map((l) => {
+      l.w = LW(l.n);
       const p = sv("path", { class: "gr-link gr-h-" + (l.hop === "direct" ? "wide1" : l.hop) + (l.inet ? " gr-inet" : ""),
-                             "stroke-width": LW(l.n).toFixed(1), "marker-end": "url(#gr-arrow)" });
+                             "stroke-width": l.w.toFixed(1), "marker-end": arrow(l.w) });
       const t = sv("title");
       const mix = HOPS.filter((x) => l.hops[x]).map((x) => `${HOP_TXT[x]} ${l.hops[x]}`).join(", ");
       t.textContent = `${l.a} → ${l.b}: ${l.n} frames (${mix})`;
@@ -519,15 +531,17 @@ const AprsGraph = (() => {
     let pos = { radar: L.radar, geo: L.geo, force: L.force }[mode];
     function curve(l, P) {
       const a = P[l.a], b = P[l.b];
-      const ra = R(nodes.get(l.a)) + 1, rb = R(nodes.get(l.b)) + 3;
+      const ra = R(nodes.get(l.a)) + 1, rb = R(nodes.get(l.b)) + 3 + ARROW_BACK * ASZ(l.w || 1);
       const dx = b[0] - a[0], dy = b[1] - a[1], d = Math.hypot(dx, dy) || 1;
       const x1 = a[0] + dx / d * ra, y1 = a[1] + dy / d * ra, x2 = b[0] - dx / d * rb, y2 = b[1] - dy / d * rb;
       const k = mode === "force" ? 0 : 0.12;
       return `M${x1.toFixed(1)},${y1.toFixed(1)}Q${((x1 + x2) / 2 - dy * k).toFixed(1)},${((y1 + y2) / 2 + dx * k).toFixed(1)} ${x2.toFixed(1)},${y2.toFixed(1)}`;
     }
+    let lastP = null;
     function place(P0) {
       const z = zs(), P = {};
       for (const c in P0) P[c] = T(P0[c], z);
+      lastP = P;
       shown.forEach((n, i) => ngs[i].setAttribute("transform", `translate(${P[n.call][0].toFixed(1)},${P[n.call][1].toFixed(1)})`));
       edges.forEach((l, i) => epaths[i].setAttribute("d", curve(l, P)));
       svg.classList.toggle("gr-zoomed", z.k >= 2);
@@ -542,7 +556,10 @@ const AprsGraph = (() => {
       edges.forEach((l, i) => {
         const k = tpos === null ? l.n : sumT(l.tb);
         epaths[i].classList.toggle("gr-off", k === 0);
-        epaths[i].setAttribute("stroke-width", (k ? LW(k) : 1).toFixed(1));
+        l.w = k ? LW(k) : 1;
+        epaths[i].setAttribute("stroke-width", l.w.toFixed(1));
+        epaths[i].setAttribute("marker-end", arrow(l.w));
+        if (lastP) epaths[i].setAttribute("d", curve(l, lastP));
       });
       shown.forEach((n, i) => {
         if (n.kind === "me") return;
