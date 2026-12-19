@@ -6111,3 +6111,34 @@ PTT); die Steuerkonsole zeigt das, der Client nicht. Die Version eines Original-
   über dessen Außenkante.
 - `app.css` `.gr-label`: 700 9.5px statt 11px, Kontur 2.5px statt 3px.
 
+## CR145 – APRS-Statistik: „Airtime improvement“ statt „Sins“, fairere Regeln (✅ 19.12.2026, Client 2026.12.19.3)
+
+### Wunsch (OE3GAS, 19.12.2026)
+
+- Kein Fingerpointing: Die Regeln sollen dem entsprechen, was im APRS-Betrieb als üblich gilt. Beispiel:
+  Fahrend ist alle 10 s durchaus sinnvoll, wenn die Geschwindigkeit hoch genug ist (SmartBeaconing).
+- Neue, weniger anklagende Begriffe: Karte „Airtime improvement“, die Arten „Could beacon less often“,
+  „Repeats unchanged data“, „Long path (more hops than usual)“, „Clock looks off“, „Format not
+  recognised“, „Much internet traffic on air“; roter Ring „potential airtime savings“.
+
+### Recherche
+
+- SmartBeaconing (KA9MVA/KD7TA): fast rate an den Geräten 10–180 s (TM-D710, VX-8), ab Werk z. B.
+  120 s bei 70 und 30 min im Stand; Kurven erzeugen zusätzliche Baken (corner pegging).
+- WB4APR: Netzzyklus 10–30 min; Digis 10 min direkt, 30 min über 1 Hop, 60 min über 2 Hops;
+  Decay-Algorithmus nach einer Änderung (1, 2, 4, 8 … min).
+- IARU R1 Cavtat 2008: Feststationen WIDE2-2 oder WIDE3-3.
+- aprs.fi (OH7LZB): was „zu oft“ ist, hängt von Digis und Nutzern in der Gegend ab.
+
+### Umsetzung (`prcore/aprsstats.py` `_sins()`, Konstanten oben in der Datei)
+
+- Nur Stationen mit ≥ 2 % der geschätzten Sendezeit im Zeitfenster (`HINT_MIN_AIR_PCT`).
+- Dieselbe Bake über mehrere Digis zählt einmal (`_once`, < 30 s).
+- Stehend: erst nach 30 min Stillstand bewertet, Hinweis unter 5 min Abstand.
+- Fahrend: Hinweis unter 10 s Abstand (unter dem Geräte-Minimum) oder bei < 60 s mit < 50 m je Bake.
+- Unveränderte Wiederholung: unter 9 min (10-min-Baken mit Jitter sind ok); eigene Digi-Baken ohne
+  Pfad ausgenommen; Positionen im Stand entscheidet Regel 1.
+- Long path: ab 4 Hops, bei fahrenden ab 3 – WIDE3-3 bei Feststationen ist ok.
+- Oberfläche: Bezeichnungen wie oben, Spalte „Hint“, Filter „potential savings“.
+- Tests: `tests/test_aprsstats.py` (`AirtimeImprovementTests`).
+

@@ -16,8 +16,8 @@ database, so a restart does not lose them. report() sums up a time window:
     range       distances from the own locator, the farthest stations
     countries   by call prefix
     timeline    frames per time slot
-    sins        what burdens the channel: beacons too often, unchanged repeats,
-                long paths, wrong clocks, broken packets, much internet traffic
+    sins        airtime improvement (CR145): hints where the channel could be quieter -
+                only stations with a real share of the air time
 
 Shared by the client and (later) the TinyBox; no web code here.
 """
@@ -43,6 +43,24 @@ PRUNE_SEC = 3600              # CR64: tidy the file this often while running
 GRAPH_MAX_STATIONS = 80       # CR79: the network graph shows the busiest senders only
 GRAPH_BUCKETS = 24            # CR79 stage 2: time axis of the graph, buckets over the window
 REPEAT_KINDS = ("unchanged repeat", "too often")   # CR79 stage 2: frames the channel did not need
+# CR145 airtime improvement: when a station is listed at all
+HINT_MIN_AIR_PCT = 2.0        # at least this share of the estimated air time in the window
+STILL_DEG = 0.001             # positions within ~100 m: standing
+STILL_SETTLE_SEC = 1800       # standing: judged only after 30 min (decay after a stop is wanted)
+STILL_MIN_SEC = 300           # standing: a hint below one position per 5 min (WB4APR: 10-30 min)
+MOVE_MIN_SEC = 10             # moving: below the SmartBeaconing minimum of the devices (10 s)
+MOVE_MIN_M = 50               # moving: fast rate (< 60 s) with less than this between positions
+REPEAT_MIN_SEC = 540          # the same packet: a hint below 9 min (10 min beacons with jitter are fine)
+
+
+def _once(recs: list[dict]) -> list[dict]:
+    """The same frame heard over several digipeaters counts once (same hash < 30 s apart)."""
+    out, last = [], {}
+    for r in recs:
+        if r["t"] - last.get(r["h"], -1e9) >= 30:
+            out.append(r)
+        last[r["h"]] = r["t"]
+    return out
 
 
 def hop_type(req: int, flags: list) -> str:
@@ -574,12 +592,17 @@ class AprsStats:
         out["sins"] = [x for x in self._sins(allrecs, n_all, span) if x["call"] == call]
         return out
 
-    # --- what burdens the channel ---------------------------------------------------
+    # --- airtime improvement (CR145, was "Sins") ----------------------------------------
+    # Hints, not blame: a station is listed only when the channel would really be quieter
+    # (HINT_MIN_AIR_PCT of the estimated air time) and its settings are outside what the
+    # usual recommendations allow (SmartBeaconing, WB4APR net cycle 10-30 min, New-N).
     def _sins(self, recs: list[dict], n: int, span: float) -> list[dict]:
         sins: list[dict] = []
         by = defaultdict(list)
         for r in recs:
             by[r["origin"]].append(r)
+        air_all = sum(airtime(r["nbytes"]) for r in recs) or 1.0
+        digis = {d for r in recs for d in r["digis"]}
 
         def add(call, kind, text, count, weight):
             sins.append({"call": call, "kind": kind, "text": text, "count": count, "weight": weight})
@@ -587,57 +610,78 @@ class AprsStats:
         what = {"tdef": "telemetry definitions (PARM/UNIT/EQNS/BITS)", "status": "status", "position": "position report",
                 "object": "object", "weather": "weather report"}
         for call, rs in by.items():
+            if 100 * sum(airtime(r["nbytes"]) for r in rs) / air_all < HINT_MIN_AIR_PCT:
+                continue                             # hardly any air time: nothing to gain
             often = False
-            # 1) beacons too often while standing still
-            pos = [r for r in rs if r["cat"] in ("position", "mice", "weather") and r["lat"] is not None]
-            if len(pos) >= 3:
-                still = max(abs(r["lat"] - pos[0]["lat"]) + abs(r["lon"] - pos[0]["lon"]) for r in pos) < 0.001
-                gaps = [b["t"] - a["t"] for a, b in zip(pos, pos[1:])]
-                med = statistics.median(gaps)
-                if still and med < 300:
+            # 1) position rate. The same frame over several digis counts once (< 30 s apart).
+            pos = _once([r for r in rs if r["cat"] in ("position", "mice", "weather") and r["lat"] is not None])
+            still = bool(pos) and max(abs(r["lat"] - pos[0]["lat"]) + abs(r["lon"] - pos[0]["lon"])
+                                      for r in pos) < STILL_DEG
+            if still:
+                # standing: judged only after STILL_SETTLE_SEC - a decaying rate after a stop
+                # (1, 2, 4, 8 ... min, WB4APR) is wanted
+                tail = [r for r in pos if r["t"] >= pos[0]["t"] + STILL_SETTLE_SEC]
+                if len(tail) >= 3:
+                    med = statistics.median(b["t"] - a["t"] for a, b in zip(tail, tail[1:]))
+                    if med < STILL_MIN_SEC:
+                        often = True
+                        add(call, "too often", f"position every {_fmt_interval(med)} while standing "
+                            f"still - every 10-30 min would do", len(tail), len(tail) * STILL_MIN_SEC / max(med, 1))
+            elif len(pos) >= 3:
+                # moving: SmartBeaconing may send every 10 s at speed (the devices allow
+                # 10-180 s), corners add frames (median ignores them). A hint only below the
+                # devices' minimum, or for a fast rate with hardly any distance between frames.
+                pairs = [(b["t"] - a["t"], 1000 * _dist((a["lat"], a["lon"]), (b["lat"], b["lon"])))
+                         for a, b in zip(pos, pos[1:])]
+                med = statistics.median(dt for dt, _ in pairs)
+                med_m = statistics.median(m for _, m in pairs)
+                if med < MOVE_MIN_SEC or (med < 60 and med_m < MOVE_MIN_M):
                     often = True
-                    add(call, "too often", f"position every {_fmt_interval(med)} while standing still "
-                        f"(10–30 min is enough)", len(pos), len(pos) * 300 / max(med, 1))
-                elif not still and med < 30:
-                    often = True
-                    add(call, "too often", f"position every {_fmt_interval(med)} while moving "
-                        f"(smart beaconing: ≥ 1 min)", len(pos), len(pos) * 30 / max(med, 1))
-            # 2) the same packet again and again (timestamps ignored)
+                    add(call, "too often", f"position every {_fmt_interval(med)}, about {med_m:.0f} m apart "
+                        f"- SmartBeaconing would send less often at this speed", len(pos),
+                        len(pos) * 60 / max(med, 1))
+            # 2) the same packet again and again (timestamps ignored). A digipeater's own
+            # beacon without a path (every 10 min direct, New-N) is fine.
             same = defaultdict(list)
             cat_of = {}
             for r in rs:
-                if r["cat"] not in ("telemetry", "message"):
-                    same[r["h"]].append(r["t"])
-                    cat_of[r["h"]] = r["cat"]
+                if r["cat"] in ("telemetry", "message") or (call in digis and not r.get("req")):
+                    continue
+                if still and r["cat"] in ("position", "mice", "weather"):
+                    continue                         # standing: rule 1 decides (after 30 min)
+                same[r["h"]].append(r["t"])
+                cat_of[r["h"]] = r["cat"]
             worst = None
             for h, ts in same.items():
                 gaps = [b - a for a, b in zip(ts, ts[1:]) if b - a > 30]     # < 30 s: heard twice
-                if len(gaps) >= 2 and statistics.median(gaps) < 600:
+                if len(gaps) >= 2 and statistics.median(gaps) < REPEAT_MIN_SEC:
                     med = statistics.median(gaps)
                     if worst is None or len(ts) > worst[1]:
                         worst = (cat_of[h], len(ts), med)
             if worst and not (often and worst[0] in ("position", "mice", "weather")):
                 cat, k, med = worst
                 if cat == "tdef":
-                    text = f"{what[cat]} every {_fmt_interval(med)} (once an hour is enough)"
+                    text = f"{what[cat]} every {_fmt_interval(med)} - once an hour would do"
                 else:
                     text = (f"the same {what.get(cat, 'packet')} every {_fmt_interval(med)} "
-                            f"(fixed stations: every 10–30 min)")
+                            f"- for unchanged data every 10-30 min would do")
                 add(call, "unchanged repeat", text, k, k * 600 / max(med, 1) / 2)
-            # 3) long path
-            k = sum(1 for r in rs if "longpath" in r["flags"])
-            if k:
-                hops = max(r["req"] for r in rs if "longpath" in r["flags"])
-                add(call, "long path", f"asks for {hops} hops (mobiles 2, fixed stations 1 or none)",
-                    k, k * hops)
-            # 4) wrong clock
+            # 3) long path: WIDE3-3 is still fine for a fixed station (IARU R1 Cavtat 2008)
+            lp = [r for r in rs if "longpath" in r["flags"]]
+            moving = len(pos) >= 2 and not still
+            lp = [r for r in lp if r["req"] >= 4 or (moving and r["req"] >= 3)]
+            if lp:
+                hops = max(r["req"] for r in lp)
+                add(call, "long path", f"asks for {hops} hops - usually mobiles 2, fixed stations up to 2-3",
+                    len(lp), len(lp) * hops)
+            # 4) clock
             k = sum(1 for r in rs if "clock" in r["flags"])
             if k:
                 add(call, "wrong clock", "timestamp far from the real time (no GPS time?)", k, k * 0.5)
-            # 5) broken packets
+            # 5) format
             k = sum(1 for r in rs if "malformed" in r["flags"])
             if k:
-                add(call, "malformed", "fields that do not follow the APRS format", k, k * 0.5)
+                add(call, "malformed", "fields the decoder does not recognise as APRS", k, k * 0.5)
         # 6) much internet traffic on the air
         gates = Counter(r["gate"] for r in recs if r["gate"])
         for g, k in gates.items():
@@ -645,7 +689,7 @@ class AprsStats:
             per_h = k * 3600 / span
             if share >= 5 or per_h >= 30:
                 add(g, "internet → radio", f"gates {k} internet packets to the air ({share:.0f} % of the "
-                    f"channel, {per_h:.0f}/h) - only messages for local stations should go out", k, k)
+                    f"channel, {per_h:.0f}/h) - usually only messages for local stations go out", k, k)
         sins.sort(key=lambda s: -s["weight"])
         for s in sins:
             del s["weight"]

@@ -299,9 +299,14 @@ Station
   und OpenStreetMap, Entfernung vom eigenen Locator.
 - APRS-Statistik (Station > APRS statistics): gehoerte Stationen, Absender,
   Geraete, Pakettypen, Digipeater und Wege, iGates, Reichweite, Laender,
-  Verlauf und Kanalauslastung - dazu die "Suenden" (zu haeufige Baken,
-  unveraenderte Wiederholungen, lange Pfade, falsche Uhren, kaputte Pakete,
-  viel Internet-Verkehr auf Funk). Gespeichert werden die letzten 250.000
+  Verlauf und Kanalauslastung - dazu "Airtime improvement" (CR145): Hinweise,
+  wo der Kanal ruhiger sein koennte (seltener baken, unveraenderte
+  Wiederholungen, lange Pfade, Uhr, Format, viel Internet-Verkehr auf Funk).
+  Nur Stationen mit mind. 2 % der Sendezeit und ausserhalb der ueblichen
+  Empfehlungen: fahrend erst unter 10 s oder bei kaum Strecke je Bake
+  (SmartBeaconing darf bei Tempo alle 10 s), stehend erst nach 30 min
+  (Abklingen nach dem Anhalten ist erwuenscht), 10-min-Baken und eigene
+  Digi-Baken ohne Pfad sind in Ordnung, WIDE3-3 bei Feststationen auch. Gespeichert werden die letzten 250.000
   Frames, egal wie viele Tage; der Knopf "All" zeigt den Zeitraum ("Last 6.9 days").
   Die Auswertung laeuft im Hintergrund, der Client bleibt dabei bedienbar.
 - Netzgraph in der APRS-Statistik: wer dich ueber wen erreicht - Stationen,
@@ -316,12 +321,12 @@ Station
   rechts = alles) und Play - Wege und Bubbles ohne Frames im Ausschnitt
   blenden aus, man sieht Digi-Ausfaelle und wandernde Mobile. Linien nach
   Pfad: kein Pfad/WIDE1 kraeftig, WIDE2 blass, Flood (WIDE3, long path)
-  blass gestrichelt. Roter Ring = "sin load": Anteil der Frames ueber den
-  Digipeater, die von Stationen aus "Sins" kommen (zu oft gebakt,
+  blass gestrichelt. Roter Ring = "potential airtime savings": Anteil der
+  Frames ueber den Digipeater, die sich einsparen liessen (seltener baken,
   unveraenderte Wiederholungen); Strichstaerke waechst mit dem Anteil.
   Keine Linien zur eigenen Station (sie hoert nur zu, kleiner Punkt in der
   Mitte). Auswahl: Digipeater, iGates, Stationen, mobil, direkt gehoert,
-  dazu nach Weg: via Internet, WIDE1, WIDE2, Flood (WIDE3), sin load.
+  dazu nach Weg: via Internet, WIDE1, WIDE2, Flood (WIDE3), potential savings.
   Suchfeld fuer Rufzeichen oder Teile davon (Treffer fett, Rest blass).
   Direkt gehoerte Calls in voller Farbe, die anderen blass.
 - Karten der APRS-Statistik zum Auf- und Zuklappen (Klick auf den Titel,
@@ -329,7 +334,7 @@ Station
 - Stationsseite je Rufzeichen (Klick auf ein Rufzeichen im Monitor oder in
   der Statistik): Rolle, Geraet, Entfernung, Art der Frames, Frames/h,
   Aktivitaet nach Wochentag/Stunde, Bakenabstaende, Wege zu dir, Leistung als
-  Digipeater und iGate, Kanalanteil, Bewegung, Suenden. "Back" fuehrt zurueck.
+  Digipeater und iGate, Kanalanteil, Bewegung, Airtime improvement. "Back" fuehrt zurueck.
 - UI-Frame aus dem Monitor ("Send UI" vor dem Filterfeld): ein UI-Frame an
   ein beliebiges Ziel (Standard CQ), optional ueber Digipeater, bis 1024 Byte.
   Zum Testen eines Modems, z. B. VARA FM ueber KISS.

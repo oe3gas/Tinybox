@@ -1,0 +1,2 @@
+- APRS-Statistik: "Airtime improvement" statt "Sins", fairere Regeln (CR145)
+- SmartBeaconing bei Tempo und Digi-10-min-Baken gelten als ok

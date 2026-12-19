@@ -22,26 +22,24 @@ class StatsTests(unittest.TestCase):
         self.st.since = T0 - 1
 
     def test_counts(self):
-        for i in range(5):                        # a stationary car every 60 s
+        for i in range(40):                       # a stationary car every 60 s, 40 min
             feed(self.st, T0 + 60 * i, "OE1IAH-8", ["OE6XTR", "OE3XWJ-10", "WIDE2"], [1, 1, 1],
                  b"!4807.19N/01656.63Ev209/000/A=000891Arnold car 578", dest="APDR10")
         feed(self.st, T0 + 10, "OM0ODX", ["OE3XWJ-10", "WIDE2"], [1, 1],
              b"}OM5KV-15>APNL51,TCPIP,OM0ODX*:!4746.48N/01805.55E`Radiosonde")
         feed(self.st, T0 + 20, "OE3XKN-10", ["WIDE1", "WIDE3-3"], [0, 0], b"!/6,fxRISM} st", dest="APOT2A")
-        r = self.st.report(0, now=T0 + 400)
-        self.assertEqual(r["totals"]["frames"], 7)
+        r = self.st.report(0, now=T0 + 2400)
+        self.assertEqual(r["totals"]["frames"], 42)
         self.assertEqual(r["totals"]["inet"], 1)
         heard = {h["call"]: h["n"] for h in r["heard"]}
-        self.assertEqual(heard, {"OE3XWJ-10": 6, "OE3XKN-10": 1})
+        self.assertEqual(heard, {"OE3XWJ-10": 41, "OE3XKN-10": 1})
         senders = {s["call"] for s in r["senders"]}
         self.assertIn("OM5KV-15", senders)                     # the station inside, not the iGate
         self.assertEqual(r["igates"][0]["call"], "OM0ODX")
-        self.assertEqual(r["digis"][0], {"call": "OE3XWJ-10", "n": 6})
-        self.assertIn({"chain": "OE6XTR → OE3XWJ-10", "n": 5}, r["chains"])
+        self.assertEqual(r["digis"][0], {"call": "OE3XWJ-10", "n": 41})
+        self.assertIn({"chain": "OE6XTR → OE3XWJ-10", "n": 40}, r["chains"])
         kinds = {(s["call"], s["kind"]) for s in r["sins"]}
-        self.assertIn(("OE1IAH-8", "too often"), kinds)
-        self.assertIn(("OE3XKN-10", "long path"), kinds)
-        self.assertIn(("OM0ODX", "internet → radio"), kinds)  # 1 of 7 frames = 14 %
+        self.assertEqual(kinds, {("OE1IAH-8", "too often")})   # CR145: the others < 2 % air time
         self.assertEqual(r["range"]["farthest_direct"]["call"], "OE3XKN-10")
 
     def test_station_page(self):
@@ -209,6 +207,56 @@ class StatsTests(unittest.TestCase):
         self.assertEqual(country("9A1DD-9"), "Croatia")
         self.assertEqual(country("DB0RDH"), "Germany")
         self.assertEqual(country("HG2PPA-2"), "Hungary")
+
+
+class AirtimeImprovementTests(unittest.TestCase):
+    """CR145: hints, not blame - only outside the usual recommendations and with a real
+    share of the air time."""
+
+    def setUp(self):
+        self.st = AprsStats(None, aprs.locator_to_latlon("JN88EP"))
+        self.st.since = T0 - 1
+
+    def kinds(self, now):
+        return {(s["call"], s["kind"]) for s in self.st.report(0, now=now)["sins"]}
+
+    def pos(self, t, call, lat_min, path=("WIDE1-1", "WIDE2-1"), text=b"", dest="APDR10"):
+        info = b"!4807.%02dN/01656.63E>" % lat_min + text
+        feed(self.st, t, call, list(path), [0] * len(path), info, dest=dest)
+
+    def test_fast_car_every_10_s_is_fine(self):
+        for i in range(30):                        # ~ 280 m apart: 100 km/h, SmartBeaconing
+            info = b"!48%05.2fN/01656.63E>" % (7.0 + 0.15 * i)
+            feed(self.st, T0 + 10 * i, "OE3CAR-9", ["WIDE1-1", "WIDE2-1"], [0, 0], info)
+        self.assertEqual(self.kinds(T0 + 400), set())
+
+    def test_below_the_device_minimum(self):
+        for i in range(30):                        # every 5 s
+            info = b"!48%05.2fN/01656.63E>" % (7.0 + 0.08 * i)
+            feed(self.st, T0 + 5 * i, "OE3CAR-9", ["WIDE1-1", "WIDE2-1"], [0, 0], info)
+        self.assertIn(("OE3CAR-9", "too often"), self.kinds(T0 + 400))
+
+    def test_decay_after_a_stop_is_fine(self):
+        t = T0
+        for gap in (60, 120, 240, 480, 960, 1800, 1800):   # 1, 2, 4 ... 30 min (WB4APR)
+            feed(self.st, t, "OE3CAR-9", ["WIDE2-1"], [0], b"!4807.19N/01656.63E>")
+            t += gap
+        self.assertEqual(self.kinds(t), set())
+
+    def test_digi_beacon_every_10_min_is_fine(self):
+        for i in range(8):                         # own ID, direct, 10 min with a little jitter
+            feed(self.st, T0 + 597 * i, "OE3XWJ-10", [], [],
+                 b"!4807.19N/01656.63E#digi", dest="APNU19")
+            feed(self.st, T0 + 597 * i + 5, "OE3ABC", ["OE3XWJ-10", "WIDE2"], [1, 1],
+                 b">status %d" % i)
+        self.assertNotIn(("OE3XWJ-10", "unchanged repeat"), self.kinds(T0 + 5000))
+
+    def test_small_share_is_not_listed(self):
+        for i in range(40):                        # a busy channel: 60 stations, same frame size
+            for k in range(60):
+                feed(self.st, T0 + 90 * i + k, f"OE3S{k:02d}" if k else "OE3BAD", ["WIDE2-1"], [0],
+                     b">status %02d %02d" % (i if k else 0, k))
+        self.assertEqual(self.kinds(T0 + 3600), set())   # OE3BAD repeats, but has ~ 1.7 % air time
 
 
 if __name__ == "__main__":

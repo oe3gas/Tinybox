@@ -5,7 +5,7 @@
 // without internet). Three layouts: hop radar, map, force. Filters: packet type, device
 // (click in the pie), minimum frames per link. Stage 2: time axis (slider + play, links fade
 // in and out), line style by hop type (WIDE1 strong, WIDE2 paler, flood pale dashed), red
-// ring at digipeaters with a high sin load (CR114: frames from stations in "Sins"). CR102: no lines to us (we only
+// ring at digipeaters with potential airtime savings (CR114/CR145: frames from stations in "Airtime improvement"). CR102: no lines to us (we only
 // listen), selection by role (digipeater, iGate, station, moving, heard directly), directly
 // heard stations full colour, the others paler, km labels of the map above the drawing.
 "use strict";
@@ -26,13 +26,13 @@ const AprsGraph = (() => {
   let full = false, zoom = {}, current = null;
   const HOPS = ["direct", "wide1", "wide2", "flood"];
   const HOP_TXT = { direct: "no path", wide1: "WIDE1", wide2: "WIDE2", flood: "flood" };
-  const REP_MIN = 0.1;                      // red ring from 10 % sin load on (CR114: was "unneeded repeats")
+  const REP_MIN = 0.1;                      // red ring from 10 % potential airtime savings on (CR114, CR145)
   const ME_R = 6;                           // CR102: we are only a small mark in the middle
   // CR102: selection by role
   const ROLES = [["all", "All"], ["digi", "Digipeaters"], ["igate", "iGates"], ["station", "Stations"],
                  ["moving", "Moving"], ["direct", "Heard directly"]];
-  // CR114: selection by the kind of way and by sin load, and a search for calls
-  const PATHS = [["inet", "via internet"], ["wide1", "WIDE1"], ["wide2", "WIDE2"], ["flood", "flood (WIDE3)"], ["sin", "sin load"]];
+  // CR114: selection by the kind of way and by potential airtime savings, and a search for calls
+  const PATHS = [["inet", "via internet"], ["wide1", "WIDE1"], ["wide2", "WIDE2"], ["flood", "flood (WIDE3)"], ["sin", "potential savings"]];
   const PATHSET = new Set(PATHS.map(([v]) => v));
   const isSin = (n) => !!n && n.kind !== "me" && n.rep >= REP_MIN && n.rep_n >= 3;
   let q = "";                              // search: part of a call, upper case
@@ -440,7 +440,7 @@ const AprsGraph = (() => {
     }
     const rs = el("span", "");
     const rd = el("i", "gr-dot gr-repdot");
-    rs.append(rd, "sin load: share of frames from stations in \"Sins\" (too often, unchanged repeats)");
+    rs.append(rd, "potential airtime savings: share of the frames that stations could save (beacon less often, unchanged repeats)");
     lg2.append(rs);
     box.append(lg2);
 
@@ -495,7 +495,7 @@ const AprsGraph = (() => {
       else if (n.est && n.kind !== "me") c.setAttribute("stroke-dasharray", "1 2");
       // CR109: small stations (not digipeaters) only heard via others: call when zoomed in or on hover
       const minor = n.kind !== "me" && n.kind !== "digi" && !n.direct && R(n) < 10;
-      // CR144: the call ABOVE the bubble (below it the mouse pointer covered it), clear of the sin ring
+      // CR144: the call ABOVE the bubble (below it the mouse pointer covered it), clear of the red ring
       const repRing = n.kind !== "me" && n.rep >= REP_MIN && n.rep_n >= 3;
       const repW = 1.5 + 4 * Math.min(1, n.rep || 0);
       const top = R(n) + (repRing ? 3.5 + repW / 2 : 0);
@@ -506,7 +506,7 @@ const AprsGraph = (() => {
         const ring = sv("circle", { r: (R(n) + 3.5).toFixed(1), class: "gr-rep",
                                     "stroke-width": repW.toFixed(1) });
         const rt = sv("title");
-        rt.textContent = `${Math.round(100 * n.rep)} % of the frames through ${n.call} come from stations in "Sins" (sin load)`
+        rt.textContent = `${Math.round(100 * n.rep)} % of the frames through ${n.call} could be saved (potential airtime savings)`
           + (n.rep_calls && n.rep_calls.length ? ` (${n.rep_calls.join(", ")})` : "");
         ring.append(rt);
         gg.insertBefore(ring, c);
@@ -621,7 +621,7 @@ const AprsGraph = (() => {
         s += ` · ${n.hop === 1 ? "heard directly" : (n.hop - 1) + " hop" + (n.hop > 2 ? "s" : "")}`;
       }
       if (n.dev) s += " · " + n.dev;
-      if (n.rep >= REP_MIN && n.rep_n >= 3) s += ` · sin load ${Math.round(100 * n.rep)} %`;
+      if (n.rep >= REP_MIN && n.rep_n >= 3) s += ` · potential airtime savings ${Math.round(100 * n.rep)} %`;
       tip.textContent = s;
     }
     shown.forEach((n, i) => {

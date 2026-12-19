@@ -2,6 +2,12 @@
 
 ## Unveröffentlicht
 
+- **APRS-Statistik: „Airtime improvement“ statt „Sins“** (CR145, Client 2026.12.19.3): Hinweise statt
+  Anklage. Genannt wird nur, wer ≥ 2 % der Sendezeit belegt und außerhalb der üblichen Empfehlungen
+  liegt (SmartBeaconing, WB4APR, New-N/Cavtat): fahrend erst unter 10 s oder bei kaum Strecke je
+  Bake, stehend erst nach 30 min Stillstand, 10-min-Baken (Toleranz) und eigene Digi-Baken ohne Pfad
+  sind in Ordnung, WIDE3-3 bei Feststationen auch. Neue Bezeichnungen; roter Ring in der Grafik:
+  „potential airtime savings“.
 - **APRS-Geräteliste automatisch aktuell:** `tools/update_aprs_data.py` holt die Gerätekennungen
   (tocalls, Mic-E) aus aprs-deviceid nach `prcore/aprs_data.json`; die GitHub Action
   `.github/workflows/aprs-data.yml` läuft jeden Montag und committet nur bei Änderungen. Liste jetzt

@@ -21,8 +21,10 @@ const AprsStatsView = (() => {
   const CAT = { position: "Position", mice: "Mic-E position", weather: "Weather", telemetry: "Telemetry",
                 tdef: "Telemetry definitions", object: "Object / item", status: "Status",
                 message: "Message", other: "Other" };
-  const SIN = { "too often": "Too often", "unchanged repeat": "Unchanged repeat", "long path": "Long path",
-                "wrong clock": "Wrong clock", "malformed": "Malformed", "internet → radio": "Internet → radio" };
+  // CR145: hints, not blame ("Airtime improvement", was "Sins")
+  const SIN = { "too often": "Could beacon less often", "unchanged repeat": "Repeats unchanged data",
+                "long path": "Long path (more hops than usual)", "wrong clock": "Clock looks off",
+                "malformed": "Format not recognised", "internet → radio": "Much internet traffic on air" };
 
   function mk(tag, cls, text) {
     const e = document.createElement(tag);
@@ -185,7 +187,7 @@ const AprsStatsView = (() => {
     }
 
     const grid = mk("div", "st-grid");
-    // CR63 order: Heard, iGates, Packet types, then the rest; Sins at the very end
+    // CR63 order: Heard, iGates, Packet types, then the rest; Airtime improvement at the very end
     grid.append(
       card("Heard", "who your radio actually received", table("heard", [
         ["Station", "call", (r) => callBtn(r.call)], ["Frames", "n", null, true],
@@ -229,9 +231,9 @@ const AprsStatsView = (() => {
     }
     grid.append(card("Countries", "by call prefix", table("countries", [
       ["Country", "country"], ["Frames", "n", null, true], ["Stations", "stations", null, true]], d.countries)));
-    const sins = card("Sins", "what burdens the channel", table("sins", [
+    const sins = card("Airtime improvement", "where the channel could be quieter - stations with at least 2 % of the air time", table("sins", [
       ["Station", "call", (r) => callBtn(r.call)],
-      ["Sin", "kind", (r) => mk("span", "st-sin", SIN[r.kind] || r.kind)],
+      ["Hint", "kind", (r) => mk("span", "st-sin", SIN[r.kind] || r.kind)],
       ["What", "text"],
       ["Frames", "count", null, true],
     ], d.sins, 60));
@@ -443,9 +445,9 @@ const AprsStatsView = (() => {
       grid.append(card("As iGate", "put these internet stations on the air", table("st-igate", [
         ["Station", "call", (r) => callBtn(r.call)], ["Frames", "n", null, true]], d.as_igate)));
     }
-    const sins = card("Sins", "of this station", d.sins.length ? table("st-sins", [
-      ["Sin", "kind", (r) => mk("span", "st-sin", SIN[r.kind] || r.kind)], ["What", "text"],
-      ["Frames", "count", null, true]], d.sins) : mk("p", "st-empty", "None - well done."));
+    const sins = card("Airtime improvement", "of this station", d.sins.length ? table("st-sins", [
+      ["Hint", "kind", (r) => mk("span", "st-sin", SIN[r.kind] || r.kind)], ["What", "text"],
+      ["Frames", "count", null, true]], d.sins) : mk("p", "st-empty", "Nothing to improve."));
     sins.classList.add("st-wide");
     grid.append(sins);
     body.append(grid);
