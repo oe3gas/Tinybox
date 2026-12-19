@@ -2,6 +2,10 @@
 
 ## Unveröffentlicht
 
+- **Client: APRS OTA – Chips und Rückmeldung** (CR151, Client 2026.12.19.9): „Reply“ und „op“ als
+  Chips; unter jedem Eingabefeld steht, was gesendet wurde („sent to … – waiting for the ack“) oder
+  warum nicht. Umlaute werden für APRS umgeschrieben (für → fuer, ß → ss) statt die Nachricht
+  abzulehnen; der Fehler stand bisher nur oben und blieb unbemerkt.
 - **Client: APRS OTA – Stand, Reply, Callbook** (CR150, Client 2026.12.19.8): Verlauf, Jagden,
   „Worked“ und offene Acks in `data/tbclient/ota.json` – nach einem Neustart wieder da (Hinweis
   oben; junge unbestätigte Nachrichten gehen weiter, ältere „no ack (restart)“, keine automatische

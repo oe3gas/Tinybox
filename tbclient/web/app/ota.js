@@ -9,20 +9,51 @@ let otaBuilt = false;
 let otaMsg = "";                 // last error or note under the buttons
 let otaMsgAt = 0;
 
-async function otaPost(act, arg, text) {
+// st: id of the status line under the form that sent it (CR151) - else the line at the top
+async function otaPost(act, arg, text, st) {
+  let j = {}, ok = false;
   try {
     const r = await fetch("/api/ota", {
       method: "POST", headers: { "Content-Type": "application/json", "X-TBClient": "1" },
       body: JSON.stringify({ act, arg: arg || "", text: text || "" }),
     });
-    const j = await r.json().catch(() => ({}));
-    otaMsg = r.ok ? "" : (j.error || "not sent");
+    j = await r.json().catch(() => ({}));
+    ok = r.ok;
   } catch (e) {
-    otaMsg = "client not reachable";
+    j = { error: "client not reachable" };
   }
-  otaMsgAt = Date.now();
+  if (st) {
+    otaStatus(st, ok, ok ? otaSentText(j, text) : (j.error || "not sent"));
+  } else {
+    otaMsg = ok ? "" : (j.error || "not sent");
+    otaMsgAt = Date.now();
+  }
   renderOta();
-  return !otaMsg;
+  return ok;
+}
+
+// CR151: what went out - and how it was changed for APRS (ü -> ue)
+function otaSentText(j, typed) {
+  if (!j.text) return "sent";
+  const changed = typed && j.text !== typed.trim().replace(/\s+/g, " ") && !j.text.endsWith(typed.trim());
+  return `sent to ${j.to}: \u201c${j.text}\u201d` + (j.num ? ` {${j.num}}` : "") +
+    " - waiting for the ack" + (changed ? " (written in plain ASCII as APRS needs it)" : "");
+}
+
+function otaStatus(id, ok, text) {
+  const e = $(id);
+  if (!e) return;
+  e.className = "ota-st " + (ok ? "ok" : "err");
+  e.textContent = (ok ? "\u2713 " : "\u2717 ") + text;
+  clearTimeout(e._t);
+  e._t = setTimeout(() => { e.textContent = ""; e.className = "ota-st"; }, ok ? 20000 : 30000);
+}
+
+function otaStLine(id) {
+  const e = el("div", "ota-st");
+  e.id = id;
+  e.setAttribute("role", "status");
+  return e;
 }
 
 function otaBtn(label, cls, onclick, title) {
@@ -77,7 +108,7 @@ function buildOta() {
   cb.type = "submit";
   chaseForm.append(cl, ci, cg, cb);
   chaseForm.onsubmit = (e) => { e.preventDefault(); otaChase(ci.value, cg.value); };
-  ops.append(oh, ol, chaseForm);
+  ops.append(oh, ol, chaseForm, otaStLine("ota-st-chase"));
   // the chases (CR149: one per host) and the stations worked
   const ch = el("section", "ota-card hidden");
   ch.id = "ota-chase";
@@ -97,7 +128,7 @@ function buildOta() {
   const hb = el("button", "primary sm", "Host");
   hb.type = "submit";
   hf.append(hl, hi, hb);
-  hf.onsubmit = (e) => { e.preventDefault(); otaPost("host", "", hi.value); };
+  hf.onsubmit = (e) => { e.preventDefault(); otaPost("host", "", hi.value, "ota-st-host"); };
   const hbtns = el("div", "ota-row");
   hbtns.id = "ota-host-btns";
   for (const [a, label, t] of [["chasers", "Chasers", "Who waits for your QSL"], ["info", "Info", "Grid, QSOs, points, minutes left"],
@@ -119,8 +150,8 @@ function buildOta() {
   const qb = el("button", "sm", "QSL");
   qb.type = "submit";
   qf.append(ql, qi, qt, qb);
-  qf.onsubmit = (e) => { e.preventDefault(); otaPost("qsl", qi.value, qt.value).then((ok) => { if (ok) qi.value = ""; }); };
-  my.append(mh, hf, hbtns, qf);
+  qf.onsubmit = (e) => { e.preventDefault(); otaPost("qsl", qi.value, qt.value, "ota-st-host").then((ok) => { if (ok) { qi.value = ""; qt.value = ""; } }); };
+  my.append(mh, hf, hbtns, qf, otaStLine("ota-st-host"));
   left.append(ops, ch, wk, my);
 
   const right = el("div", "ota-col");
@@ -137,8 +168,8 @@ function buildOta() {
   const vb = el("button", "primary sm", "Send");
   vb.type = "submit";
   vf.append(vi, vb);
-  vf.onsubmit = (e) => { e.preventDefault(); otaPost("send", "", vi.value).then((ok) => { if (ok) vi.value = ""; }); };
-  conv.append(vh, vl, vf);
+  vf.onsubmit = (e) => { e.preventDefault(); otaPost("send", "", vi.value, "ota-st-free").then((ok) => { if (ok) vi.value = ""; }); };
+  conv.append(vh, vl, vf, otaStLine("ota-st-free"));
   // other APRS messages to us
   const oth = el("section", "ota-card");
   const th = el("div", "ota-ch");
@@ -156,8 +187,8 @@ function buildOta() {
   const tb = el("button", "sm", "Send");
   tb.type = "submit";
   tf.append(tc, tx, tb);
-  tf.onsubmit = (e) => { e.preventDefault(); otaPost("msg", tc.value, tx.value).then((ok) => { if (ok) tx.value = ""; }); };
-  oth.append(th, tl, tf);
+  tf.onsubmit = (e) => { e.preventDefault(); otaPost("msg", tc.value, tx.value, "ota-st-msg").then((ok) => { if (ok) tx.value = ""; }); };
+  oth.append(th, tl, tf, otaStLine("ota-st-msg"));
   right.append(conv, oth);
   cols.append(left, right);
 
@@ -187,13 +218,15 @@ function cbSpan(call) {
 // CR150: a direct APRS message to a host or another station
 function otaReply(call) {
   $("ota-msg-call").value = call;
+  const st = $("ota-st-msg");
+  if (st) { st.className = "ota-st"; st.textContent = `Reply to ${call} - type the text and press Send`; }
   const t = $("ota-msg-text");
   t.focus();
   t.scrollIntoView({ block: "center", behavior: "smooth" });
 }
 
 function otaChase(call, text) {
-  otaPost("chase", call, text).then((ok) => { if (ok) { $("ota-chase-call").value = ""; $("ota-chase-text").value = ""; } });
+  otaPost("chase", call, text, "ota-st-chase").then((ok) => { if (ok) { $("ota-chase-call").value = ""; $("ota-chase-text").value = ""; } });
 }
 
 function otaTime(at) {
@@ -218,7 +251,7 @@ function otaLine(h) {
   if (h.call !== "OTA") {
     const cb = cbInfo(h.call);
     if (cb) md.append(" · " + cb);
-    if (h.way === "in") md.append(" ", otaBtn("Reply", "link-btn ota-reply", () => otaReply(h.call), `Reply to ${h.call}`));
+    if (h.way === "in") md.append(" ", otaBtn("\u21a9 Reply", "ota-chip", () => otaReply(h.call), `Reply to ${h.call}`));
   }
   li.append(t, md);
   if (h.way === "out" && (h.state === "failed" || h.state === "restart")) li.classList.add("failed");
@@ -332,13 +365,16 @@ function renderOta() {
       const li = el("li", "");
       li.append(el("b", "mono", w.call), cbSpan(w.call), el("span", "small muted", " · " + otaTime(w.at) + " · "),
                 el("span", "small", w.qsl));
+      const chips = el("span", "ota-chips");
+      chips.append(otaBtn("\u21a9 Reply", "ota-chip", () => otaReply(w.call),
+                          `A message straight to ${w.call}, e.g. tnx fer QSO`));
       if (w.link) {
-        const a = el("a", "small", " op ↗");
+        const a = el("a", "ota-chip", "op \u2197");
         a.href = w.link; a.target = "_blank"; a.rel = "noopener";
-        li.append(a);
+        a.title = "The op on aprsota.org";
+        chips.append(a);
       }
-      li.append(" ", otaBtn("Reply", "link-btn ota-reply", () => otaReply(w.call),
-                            `A message straight to ${w.call}, e.g. tnx fer QSO`));
+      li.append(chips);
       ul.append(li);
     }
     wk.replaceChildren(h, ul);

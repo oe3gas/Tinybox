@@ -17,7 +17,7 @@ import time
 from collections import deque
 from typing import Callable
 
-from prcore.aprsmsg import Messenger, Msg, check_text
+from prcore.aprsmsg import Messenger, Msg, check_text, to_ascii
 
 BOT = "OTA"
 WORKED_MAX = 200
@@ -67,7 +67,7 @@ class OtaSession:
         """One button or the free text field. None = sent, else why not."""
         act = act.strip().lower()
         arg = arg.strip().upper()
-        text = " ".join(text.split())
+        text = to_ascii(text)                    # CR151: ü -> ue, as APRS needs it
         now = self.now()
         if act == "beacon":                      # "Send position now" - the user's own press
             return self._send_beacon(now, "by hand")

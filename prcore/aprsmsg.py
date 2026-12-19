@@ -80,7 +80,7 @@ class Messenger:
 
     def send(self, to: str, text: str) -> Out:
         """Queue a message and send it now. ValueError for a bad addressee or text."""
-        to, text = to.strip().upper(), text.strip()
+        to, text = to.strip().upper(), to_ascii(text)
         if not _ADDR.match(to):
             raise ValueError(f"not a callsign: {to or '(empty)'}")
         check_text(text)
@@ -205,6 +205,19 @@ class Messenger:
 
 
 # ---------------------------------------------------------------- the formats
+
+_FOLD = {"ä": "ae", "ö": "oe", "ü": "ue", "Ä": "Ae", "Ö": "Oe", "Ü": "Ue", "ß": "ss",
+         "{": "(", "}": ")", "|": "/", "~": "-", "€": "EUR", "°": " deg"}
+
+
+def to_ascii(text: str) -> str:
+    """APRS messages are ASCII (CR151): 'Danke für die Punkte' -> 'Danke fuer die Punkte';
+    other accents lose them (é -> e), { | ~ become ( / -, the rest is dropped."""
+    import unicodedata
+    t = "".join(_FOLD.get(c, c) for c in text)
+    t = unicodedata.normalize("NFKD", t)
+    return " ".join("".join(c for c in t if " " <= c <= "~").split())
+
 
 def check_text(text: str) -> None:
     if not _TEXT_OK.match(text) or any(c in text for c in "|~{"):

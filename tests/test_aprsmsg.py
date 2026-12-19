@@ -47,6 +47,16 @@ class FormatTests(unittest.TestCase):
                 am.check_text(bad)
         am.check_text("CHASE K7ABC-6 Hello from JN88")
 
+    def test_to_ascii(self):
+        """CR151: umlauts are written out, not refused."""
+        self.assertEqual(am.to_ascii("Danke für die Punkte 73!"), "Danke fuer die Punkte 73!")
+        self.assertEqual(am.to_ascii("Grüße, 7°C {x}|~ é\x07"), "Gruesse, 7 degC (x)/- e")
+        sent = []
+        m = am.Messenger(ME, sent.append, now=Clock())
+        o = m.send("DL7PJ-15", "Danke für die Punkte 73!")
+        self.assertEqual(o.text, "Danke fuer die Punkte 73!")
+        self.assertEqual(sent[-1], b":DL7PJ-15 :Danke fuer die Punkte 73!{" + o.num.encode())
+
     def test_position(self):
         self.assertEqual(am.position(48.5641, 16.0789, "/-", "TinyBox Client"),
                          b"=4833.85N/01604.73E-TinyBox Client")
@@ -195,9 +205,12 @@ class OtaTests(unittest.TestCase):
 
     def test_bad_input(self):
         self.assertIn("not a callsign", self.ota.command("chase", "K7ABC!"))
-        self.assertIn("plain characters", self.ota.command("send", "", "CHASE {x"))
+        self.assertEqual(self.ota.command("send", "", "\x07\x1b"), "no text")
+        self.assertIn("plain characters", self.ota.command("send", "", "x" * 70))
         self.assertEqual(self.ota.command("rm -rf"), "unknown command")
         self.assertEqual(self.sent, [])
+        self.assertIsNone(self.ota.command("send", "", "TIME {x"))     # CR151: { -> (
+        self.assertTrue(self.sent[-1].startswith(b":OTA      :TIME (x{"))
 
     def test_timeout(self):
         self.ota.command("chase", "K7ABC-6")

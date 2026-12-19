@@ -6243,3 +6243,26 @@ PTT); die Steuerkonsole zeigt das, der Client nicht. Die Version eines Original-
 - `[callbook]` in `tbclient.conf`: `service`, `api_key`, `user`, `password`.
 - Tests: `tests/test_aprsmsg.py` (PersistTests, CallbookTests).
 
+## CR151 – APRS OTA: Reply als Chip, Bestätigung beim Senden (✅ 19.12.2026, Client 2026.12.19.9)
+
+### Wunsch (OE3GAS, 19.12.2026)
+
+- „Reply“ als Chip.
+- Nach Send eine Bestätigung, dass die Nachricht abging – „Danke für die Punkte 73!“ blieb im Feld
+  stehen, ohne Hinweis.
+
+### Ursache
+
+- APRS-Nachrichten sind ASCII; das „ü“ wurde abgelehnt, der Fehler stand nur oben in der Ansicht.
+
+### Umsetzung
+
+- `prcore/aprsmsg.py` `to_ascii()`: ä/ö/ü/ß → ae/oe/ue/ss, andere Akzente weg (é → e), { } | ~ →
+  ( ) / -, Steuerzeichen weg; gilt für alle Nachrichten (`Messenger.send`, OTA).
+- `/api/ota` meldet zurück, was wirklich gesendet wurde (An, Text, Nummer).
+- `ota.js`: Statuszeile unter jedem Formular (Chase, My op/QSL, Nachricht an OTA, Other APRS
+  messages): „✓ sent to DL7PJ-15: “…” {57} – waiting for the ack“, bei Umschreibung mit Hinweis;
+  „✗ …“ mit dem Grund. Das Ack zeigt danach der Verlauf (acked ✓✓).
+- Chips: „↩ Reply“ und „op ↗“ in Worked, „↩ Reply“ bei eingehenden Nachrichten.
+- Tests: `tests/test_aprsmsg.py` (test_to_ascii).
+

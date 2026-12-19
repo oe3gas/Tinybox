@@ -1,0 +1,2 @@
+- APRS OTA: Reply und op als Chips, Rueckmeldung unter jedem Feld (CR151)
+- Umlaute in APRS-Nachrichten: werden zu ae/oe/ue/ss

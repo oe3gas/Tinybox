@@ -1268,7 +1268,15 @@ button.ct-fold { padding: 2px 10px; font-size: 14px; line-height: 1.2; }
 .ota-ch + .ota-chase { border-top: none; padding-top: 0; }
 .ota-ok { color: var(--ok); }
 .ota-cb { font-size: 13px; color: var(--muted); }
-.ota-reply { color: var(--accent); font-size: 12px; text-decoration: underline; }
+.ota-chips { display: inline-flex; flex-wrap: wrap; gap: 6px; margin-left: 6px; vertical-align: middle; }
+.ota-chip { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; line-height: 1.2;
+  padding: 3px 10px; border-radius: 999px; border: 1px solid var(--accent); color: var(--accent);
+  background: var(--surface); text-decoration: none; cursor: pointer; }
+.ota-chip:hover { background: var(--accent); color: #fff; }
+.ota-meta .ota-chip { margin-left: 4px; font-size: 11px; padding: 1px 8px; }
+.ota-st { font-size: 13px; min-height: 1.2em; color: var(--muted); }
+.ota-st.ok { color: var(--ok); }
+.ota-st.err { color: var(--bad); font-weight: 600; }
 .ota-op > span:first-child { min-width: 0; overflow-wrap: anywhere; }
 .ota-worked { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
 .ota-worked li { overflow-wrap: anywhere; }

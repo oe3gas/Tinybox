@@ -1114,7 +1114,9 @@ path     = WIDE2-1             ; Pfad für Nachrichten und Positionsbake (Festst
   „Worked“. Unbestätigte Nachrichten jünger als 5 Minuten gehen weiter, ältere stehen als
   „no ack (restart)“ im Verlauf. Die automatische Bake ist nach einem Neustart nie scharf.
 - **Reply** (bei „Worked“ und bei Nachrichten anderer Stationen): eine direkte APRS-Nachricht an
-  das Rufzeichen, z. B. ein Gruß nach dem QSL. Ob sie ankommt, zeigt das Ack.
+  das Rufzeichen, z. B. ein Gruß nach dem QSL. Unter dem Feld steht, was gesendet wurde; ob
+  sie ankommt, zeigt das Ack (acked ✓✓). APRS kennt nur ASCII: Umlaute schreibt der Client um
+  (für → fuer, ß → ss), höchstens 67 Zeichen.
 - **Chase again** bei gearbeiteten Hosts: im selben Op bringt ein zweites QSO keine neuen Punkte.
 
 **Callbook (CR150):** Vorname und QTH neben den Rufzeichen (OTA, Kopfzeile des Kanals) und im
