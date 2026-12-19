@@ -495,12 +495,16 @@ const AprsGraph = (() => {
       else if (n.est && n.kind !== "me") c.setAttribute("stroke-dasharray", "1 2");
       // CR109: small stations (not digipeaters) only heard via others: call when zoomed in or on hover
       const minor = n.kind !== "me" && n.kind !== "digi" && !n.direct && R(n) < 10;
-      const t = sv("text", { y: (R(n) + 12).toFixed(1), class: "gr-label" + (minor ? " gr-minor" : ""), "text-anchor": "middle" });
+      // CR144: the call ABOVE the bubble (below it the mouse pointer covered it), clear of the sin ring
+      const repRing = n.kind !== "me" && n.rep >= REP_MIN && n.rep_n >= 3;
+      const repW = 1.5 + 4 * Math.min(1, n.rep || 0);
+      const top = R(n) + (repRing ? 3.5 + repW / 2 : 0);
+      const t = sv("text", { y: (-top - 3).toFixed(1), class: "gr-label" + (minor ? " gr-minor" : ""), "text-anchor": "middle" });
       t.textContent = n.call;
       gg.append(c, t);
-      if (n.kind !== "me" && n.rep >= REP_MIN && n.rep_n >= 3) {     // stage 2: channel health
+      if (repRing) {                                                 // stage 2: channel health
         const ring = sv("circle", { r: (R(n) + 3.5).toFixed(1), class: "gr-rep",
-                                    "stroke-width": (1.5 + 4 * Math.min(1, n.rep)).toFixed(1) });
+                                    "stroke-width": repW.toFixed(1) });
         const rt = sv("title");
         rt.textContent = `${Math.round(100 * n.rep)} % of the frames through ${n.call} come from stations in "Sins" (sin load)`
           + (n.rep_calls && n.rep_calls.length ? ` (${n.rep_calls.join(", ")})` : "");

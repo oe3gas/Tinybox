@@ -2,6 +2,8 @@
 
 ## Unveröffentlicht
 
+- **Client: APRS-Grafik** (CR144, Client 2026.12.19.2): das Rufzeichen steht über dem Symbol statt
+  darunter (der Mauszeiger deckte es ab), kleiner und fett.
 - **kisshub: bekannte v2.0-Stationen** (kisshub 2026.12.19): `[kisshub] v20_calls = OE3XTC-6 OE3XTV`
   (auch `CALL-*`). TinyBox und Client übernehmen die Liste aus der Statusabfrage und rufen diese
   Stationen gleich mit SABM statt erst SABME. Startblock zeigt „v2.0 stations“.

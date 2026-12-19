@@ -6097,3 +6097,17 @@ PTT); die Steuerkonsole zeigt das, der Client nicht. Die Version eines Original-
   bekannt; nicht bei AXUDP-Verbindungen). Ist kisshub nicht erreichbar, bleibt die Meldung wie bisher.
 - Dazu kisshub 2026.12.19: `[kisshub] v20_calls` – bekannte v2.0-Stationen werden gleich mit SABM
   gerufen (prcore/kissport.py `known_v20`, Liste aus dem Radio-Block der Statusabfrage).
+
+## CR144 – APRS-Grafik: Rufzeichen über dem Symbol, kleiner und fett (✅ 19.12.2026, Client 2026.12.19.2)
+
+### Wunsch (OE3GAS, 19.12.2026)
+
+- In der APRS-Statistik-Grafik stehen die Rufzeichen unter dem Symbol und werden vom Mauszeiger
+  verdeckt. Sie sollen oberhalb stehen, mit kleinerer Schrift in Fett (klein, aber gut lesbar).
+
+### Umsetzung
+
+- `aprsgraph.js`: Label mit `y` = −(Radius + Abstand) statt +(Radius + 12); bei rotem „sin load“-Ring
+  über dessen Außenkante.
+- `app.css` `.gr-label`: 700 9.5px statt 11px, Kontur 2.5px statt 3px.
+
