@@ -6168,3 +6168,30 @@ PTT); die Steuerkonsole zeigt das, der Client nicht. Die Version eines Original-
 - Kantenstärke unverändert: 1,2 + 6,5 × √(Frames der Kante / Frames der stärksten Kante) im
   Zeitfenster bzw. Filter; die Helligkeit kommt vom Pfad (WIDE1 kräftig, WIDE2 blass, Flood gestrichelt).
 
+## CR148 – APRS-Nachrichten und APRS On The Air (✅ 19.12.2026, Client 2026.12.19.6)
+
+### Wunsch (OE3GAS, 19.12.2026)
+
+- Das Spiel APRS On The Air (https://aprsota.org/) im TBClient: aktive Ops sehen, jagen, selbst
+  hosten. Skizze: Design-Artefakt „APRS OTA im TinyBox Client – Skizze“.
+
+### Umsetzung
+
+- `prcore/aprsmsg.py`: APRS-Nachrichten nach APRS 1.01 Kap. 14 – `:ADRESSAT:text{nn}`, Ack/Rej,
+  Reply-Ack, Third-Party (iGate) entpackt; Wiederholung nach 30/60/120 s, dann „no ack“; eingehende
+  Nachrichten an mycall werden bestätigt (eine Kopie über einen zweiten Digi binnen 20 s nicht noch
+  einmal), Dubletten 30 min unterdrückt; Positionsbericht `=DDMM.mmN/DDDMM.mmE-`.
+- `tbclient/ota.py`: OTA-Sitzung – PING/CQ/CHASE/HOST/QSL/CHASERS/INFO/TIME/STAY/DONE und freier
+  Text; Antworten des Bots ausgewertet (PONG, Positionsanforderung, Now chasing, DE … QSL, on the
+  air, Op complete, CQ-Liste nur kurz nach eigenem CQ). Befehlsgrenzen laut Handbuch des Bots.
+- Sicherheit: Positionsbake nur einmal nach dem eigenen Chase/Host binnen 330 s und nur für die
+  passende Art (Chase/Host); sonst nur per Knopf „Send position now“ (frühestens 20 s nach der
+  letzten). Bot-Texte nur als Text, Link nur zu aprsota.org. Eingaben streng geprüft.
+- Client-Kern: `_ui_frame` (aus `send_ui` herausgelöst), Tocall `APZTBC`, Pfad `[aprs] path`
+  (Standard WIDE2-1), Position aus `[aprs] lat/lon` oder dem Locator; `/api/ota`; Zustand in
+  `snapshot()["ota"]`; Wiederholungen alle 5 s geprüft.
+- Oberfläche: *Station › APRS OTA* (`web/app/ota.js`) – Ping-Ergebnis, Ops on the air, Chasing
+  (3 Schritte), My op, Conversation with OTA, Other APRS messages.
+- Lense: Nachrichten von/an OTA bekommen den Chip „APRS On The Air (aprsota.org)“.
+- Tests: `tests/test_aprsmsg.py`.
+

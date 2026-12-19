@@ -12,6 +12,7 @@ from collections import deque
 
 from prcore import aprs                  # APRS in plain language for the monitor (CR55)
 from prcore.aprsstats import AprsStats    # CR61
+from prcore.aprsmsg import Messenger, position as position_info   # CR148
 from prcore import chatimg               # the image reference in a chat line (CR12)
 from prcore.agw import PID_NO_L3, via_data
 from prcore.ax25.frame import AX25Error, split_call
@@ -41,6 +42,7 @@ from .boardfiles import BoardFiles
 from .peerfile import FileStore
 from .profiles import Profiles
 from .radio import RawFrame, aprs_symbol, guess_mod128, monitor_entry
+from .ota import OtaSession                # CR148: APRS On The Air
 from .sync import Syncer
 
 log = logging.getLogger(__name__)
@@ -61,6 +63,8 @@ AUTH_AFTER_PROMPT = re.compile(r"^.*?> (//(?:AUTHWAIT|ERR auth)\b.*)$")
 SYMBOL_RE = re.compile(r"^[/\\0-9A-Z][!-~]$")
 UI_MAX_BYTES = 1024       # CR66: info field of a UI frame from the monitor
 UI_MAX_VIA = 8            # AX.25 allows 8 digipeaters
+APRS_TOCALL = "APZTBC"    # CR148: TinyBox Client in APRS (experimental range, not registered)
+APRS_TICK_SEC = 5         # CR148: repeats and OTA waits are checked this often
 
 
 def ui_request(dest: str, via: str, text: str) -> tuple[str, list[str], bytes]:
@@ -119,6 +123,9 @@ class ClientCore(LoginMixin, BoardMixin, GamesMixin):
         self.aprs_memory = aprs.TelemetryMemory()  # CR55: telemetry definitions per station
         self.aprs_home = aprs.locator_to_latlon(cfg.locator) if cfg.locator else None
         self.aprs_stats = AprsStats(cfg.data_dir / "aprsstats.db", self.aprs_home)   # CR61
+        # CR148: APRS messages (ack, repeat) and APRS On The Air on top of them
+        self.aprsmsg = Messenger(cfg.mycall, self._send_aprs) if cfg.aprs_messages else None
+        self.ota = OtaSession(self.aprsmsg, self._send_position) if self.aprsmsg else None
         # CR44: connection logbook
         self.logbook = Logbook(cfg.data_dir / "connlog.db")
         try:                                      # CR78: chat history with other TBClients
@@ -623,6 +630,27 @@ class ClientCore(LoginMixin, BoardMixin, GamesMixin):
             dest, path, info = ui_request(dest, via, text)
         except ValueError as exc:
             return str(exc)
+        return self._ui_frame(dest, path, info)
+
+    def _send_aprs(self, info: bytes) -> str | None:
+        """CR148: an APRS message or ack, on the [aprs] path."""
+        return self._ui_frame(APRS_TOCALL, list(self.cfg.aprs_path), info)
+
+    def aprs_position(self) -> tuple[float, float] | None:
+        """CR148: [aprs] lat/lon, else the middle of the locator."""
+        if self.cfg.aprs_lat is not None:
+            return self.cfg.aprs_lat, self.cfg.aprs_lon
+        return self.aprs_home
+
+    def _send_position(self) -> str | None:
+        """CR148: one position report (only on demand: OTA asked after the own Host/Chase,
+        or the user pressed the button) - never a beacon on a timer."""
+        pos = self.aprs_position()
+        if pos is None:
+            return "no position: set [station] locator or [aprs] lat/lon in tbclient.conf"
+        return self._send_aprs(position_info(pos[0], pos[1], self.cfg.aprs_symbol, "TinyBox Client"))
+
+    def _ui_frame(self, dest: str, path: list[str], info: bytes) -> str | None:
         if isinstance(self.port, KissPort):
             if not self.port.agw_up.is_set():
                 return "kisshub not reachable"
@@ -693,6 +721,36 @@ class ClientCore(LoginMixin, BoardMixin, GamesMixin):
         if kind in ("I", "S") and nr is not None and q.ack(nr, mod):
             c.outstanding = q.y
             self.changed()
+
+    async def _poll_aprs(self) -> None:
+        """CR148: repeat unacked APRS messages, expire OTA waits."""
+        while True:
+            await asyncio.sleep(APRS_TICK_SEC)
+            if self.aprsmsg is None:
+                return
+            try:
+                a = self.aprsmsg.tick()
+                b = self.ota.tick() if self.ota is not None else False
+            except Exception:
+                log.exception("APRS messages")
+                continue
+            if a or b:
+                self.changed()
+
+    def ota_act(self, act: str, arg: str, text: str) -> str | None:
+        """CR148: a button of the APRS OTA view or a message to another station."""
+        if self.ota is None:
+            return "APRS messages are off ([aprs] messages = no)"
+        if act == "msg":                          # a plain APRS message to any station
+            try:
+                self.aprsmsg.send(arg, text)
+            except ValueError as exc:
+                return str(exc)
+            self.changed()
+            return None
+        err = self.ota.command(act, arg, text)
+        self.changed()
+        return err
 
     async def _poll_outstanding(self) -> None:
         """CR45: frames waiting in Direwolf per channel - all channels share the
@@ -905,6 +963,15 @@ class ClientCore(LoginMixin, BoardMixin, GamesMixin):
                 del self.heard_at[min(self.heard_at, key=self.heard_at.get)]
         if not f.is_ui:
             return
+        if self.aprsmsg is not None and f.src != self.cfg.mycall and f.info[:1] in (b":", b"}"):
+            try:                                 # CR148: a message to us? ack, show
+                m = self.aprsmsg.heard(f.src, f.info, f.path)
+                if m is not None:
+                    if self.ota is not None:
+                        self.ota.heard(m)
+                    self.changed()
+            except Exception:                    # messages must never break the radio
+                log.exception("APRS message")
         sym = aprs_symbol(f.info)
         if sym:
             self.heard[f.src] = sym
@@ -1154,6 +1221,8 @@ class ClientCore(LoginMixin, BoardMixin, GamesMixin):
             "lang": self.game_lang(),                                   # CR129: the games
             "fc_ok": "FC" in self.caps and self.handshake_done,          # CR72
             "forecast": self.forecast,
+            "ota": self.ota.snapshot() if self.ota is not None else None,   # CR148
+            "aprs_pos": self.aprs_position() is not None,
             "ui": "UI" in self.caps,
             "boards": self.boards, "board": self.board,
             "members": sorted(self.members),
@@ -1323,12 +1392,14 @@ class ClientCore(LoginMixin, BoardMixin, GamesMixin):
             await asyncio.Event().wait()     # telnet: nothing to keep open between sessions
             return
         poller = asyncio.ensure_future(self._poll_outstanding())
+        aprs_t = asyncio.ensure_future(self._poll_aprs())          # CR148
         qpoll = asyncio.ensure_future(self._poll_peer_quality())
         udp = asyncio.ensure_future(self.udp.run()) if self.udp is not None else None
         try:
             await self.port.run()
         finally:
             poller.cancel()
+            aprs_t.cancel()
             qpoll.cancel()
             if udp is not None:
                 udp.cancel()

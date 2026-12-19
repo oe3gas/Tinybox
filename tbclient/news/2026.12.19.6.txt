@@ -1,0 +1,2 @@
+- APRS-Nachrichten: senden, ack, Wiederholung (CR148)
+- APRS On The Air (aprsota.org): Station > APRS OTA

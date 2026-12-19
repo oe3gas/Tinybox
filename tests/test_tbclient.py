@@ -450,7 +450,7 @@ class EndToEndTests(unittest.TestCase):
                 state = json.loads(body)
                 self.assertEqual((status, state["board"]["name"]), (200, "RUNDE"))
                 status, body = await http("GET", "/")
-                self.assertIn(b"<title>TinyBox</title>", body)
+                self.assertIn(b"<title>TinyBox Client</title>", body)
                 self.assertEqual((await http("GET", "/aprs/symbols-0.png"))[0], 200)
                 self.assertEqual((await http("GET", "/../tbclient.conf"))[0], 404)
                 core.disconnect()

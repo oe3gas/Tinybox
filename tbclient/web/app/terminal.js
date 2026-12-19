@@ -11,7 +11,7 @@ const termHist = [];
 let termHistPos = 0;
 
 function autoTerm() {
-  if (view === "mail" || view === "stats") return;
+  if (view === "mail" || view === "stats" || view === "ota") return;   // CR148: OTA too
   const want = backView();
   if (view !== want) setView(want);
 }

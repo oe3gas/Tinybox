@@ -52,6 +52,15 @@ version      = 2.2             # 2.2: SABME/SREJ/XID, falls back to 2.0 by itsel
 #                              # default: from kisshub (1200 Bd: 256 / 4 / 7 / 10 / 3 / 30 / 1.5)
 # srej       = yes
 
+[aprs]                         # CR148: APRS messages and APRS On The Air (aprsota.org)
+messages     = yes             # yes: messages to mycall are acked and shown (Station > APRS OTA),
+                               # own messages go out with a number and are repeated until acked
+path         = WIDE2-1         # path of messages and position reports (fixed station: WIDE2-1)
+# lat        = 48.5641         # position report; default: the middle of [station] locator
+# lon        = 16.0789
+# symbol     = /-              # APRS symbol, table + code (/- = house)
+#                              # A position report goes out only on demand - never on a timer.
+
 [web]
 host         = 0.0.0.0         # 0.0.0.0 = reachable in the LAN (no login, PLANUNG.md 29.6 AR3)
 port         = 7744

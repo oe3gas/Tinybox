@@ -846,6 +846,8 @@ def _message(src: str, text: str, out: _Out, memory: TelemetryMemory | None) -> 
                 "{ + up to 5 characters")
     out.chip(f"Message {who}" if not target.startswith(("BLN", "NWS")) else who.capitalize(), "type", "type")
     out.chip(f"to {target}", "stat", "to")
+    if "OTA" in (target, src.upper()):             # CR148: the bot of aprsota.org
+        out.chip("APRS On The Air (aprsota.org)", "type", "type")
     out.chip("“" + _clean(body.strip()) + "”", "text", "cmt")
     if num:
         out.chip(f"no. {nm.group(1)}, wants an ack", "stat", "num")

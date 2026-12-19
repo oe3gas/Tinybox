@@ -180,6 +180,7 @@ async function start() {
     if (from !== null && activeCh === 0) $("term-out").scrollTop = from;   // the same place
   });
   $("nav-stats").onclick = () => { statsFromMon = null; AprsStatsView.openOverview(); setView("stats"); };
+  $("nav-ota").onclick = () => setView("ota");               // CR148: APRS On The Air
   AprsView.setOnStation(openStationStats);                    // CR65: band and lens
   $("term-out").addEventListener("click", (ev) => {           // CR65: a call in the monitor
     const c = activeCh === 0 && ev.target.closest(".mc");

@@ -1074,6 +1074,41 @@ peers   = OE3ABC 127.0.0.1:10094   ; Rufzeichen des Clients und sein UDP-Port
   axudp_txdelay_ms = 300
   ```
 
+### 3.9 APRS-Nachrichten und APRS On The Air (Client, CR148)
+
+Der Client sendet und empfängt APRS-Nachrichten wie ein APRS-Funkgerät: mit Nummer, Bestätigung
+(ack) und Wiederholung nach 30, 60 und 120 s. Nachrichten an das eigene Rufzeichen (auch über ein
+iGate aus dem Internet) bestätigt er von selbst und zeigt sie unter *Station › APRS OTA* bei
+„Other APRS messages“. Dort lassen sich auch Nachrichten an andere Stationen schreiben.
+
+**APRS On The Air** (https://aprsota.org/): Ein Spiel mit Aktivierern („Host“) und Jägern
+(„Chase“). Ein Bot namens `OTA` im APRS-Internet vermittelt; alles geht als APRS-Nachricht an ihn.
+
+1. **Ping** – testet den Weg. „heard on RF … via iGate …“: Ein Digi und ein sendendes iGate sind
+   in Reichweite, die Antworten des Bots erreichen den Client.
+2. **Refresh ops (CQ)** – listet die Hosts, die gerade on the air sind.
+3. **Chase** (in der Liste oder mit Rufzeichen) – schickt `CHASE <call> <Gruß>`. Fordert der Bot
+   die Position an, sendet der Client **einmal** eine Positionsbake. „Now chasing …“ zeigt den
+   Link zum Op; das QSL des Hosts kommt als „DE … QSL …“.
+4. **Host** – eigenen Op starten (Beschreibung, z. B. POTA-Referenz); danach **Chasers**,
+   **QSL**, **Stay +30 min**, **Done**. Weitere Befehle (TIME, PLAN …) im Textfeld.
+
+```ini
+[aprs]                         ; tbclient.conf
+messages = yes                 ; Nachrichten empfangen, bestätigen, senden
+path     = WIDE2-1             ; Pfad für Nachrichten und Positionsbake (Feststation)
+; lat = 48.5641 / lon = 16.0789  ; Position; sonst die Mitte des Locators
+; symbol = /-                  ; APRS-Symbol (Haus)
+```
+
+- **Positionsbake nur auf Anforderung:** nach dem eigenen Host oder Chase, wenn der Bot innerhalb
+  von 5 Minuten danach fragt, oder mit „Send position now“. Nie im Takt.
+- **Gefälschte Nachrichten:** Eine Nachricht „von OTA“ kann jeder ins APRS-IS schreiben. Sie löst
+  nie von sich aus eine Aussendung aus; Links zeigt der Client nur zu aprsota.org.
+- **Befehlsgrenzen des Bots** sind eingebaut (z. B. CQ einmal in 3 Minuten).
+- **Gerätekennung:** Der Client sendet mit dem Ziel `APZTBC` (Bereich für Experimentelles).
+- QSOs über den Bot zählen laut aprsota.org voraussichtlich nicht für POTA oder SOTA (Digipeater).
+
 ## 4. Verbindungsqualität messen (kisshub, CR67)
 
 Der kisshub wertet jede AX.25-Verbindung, die durch ihn läuft, passiv aus – für jeden TNC gleich,

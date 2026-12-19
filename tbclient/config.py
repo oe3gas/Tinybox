@@ -79,6 +79,12 @@ class Config:
     # CR140: from direwolf.conf for the settings card (as written, not checked)
     dw_audio: tuple = ()              # (input, output) of ADEVICE, () = not given
     dw_ptt: str = ""                  # PTT line of the channel, e.g. "COM20 RTS"
+    # CR148 [aprs]: APRS messages (ack, repeat) and APRS On The Air
+    aprs_messages: bool = True        # receive and ack messages to mycall, send messages
+    aprs_path: tuple = ("WIDE2-1",)   # path of messages and position reports (fixed station)
+    aprs_lat: float | None = None     # position report; None = middle of the locator
+    aprs_lon: float | None = None
+    aprs_symbol: str = "/-"           # APRS symbol: table + code (/- = house)
     img_rate_fixed: bool = False      # [images] bytes_per_sec set: no estimate
     kiss_fixed: frozenset = frozenset()   # LinkCfg fields set here (win over kisshub)
     sources: dict = field(default_factory=dict)
@@ -323,6 +329,23 @@ def _load(path: str | Path) -> Config:
         raise ConfigError("[images] target_bytes must be 1024 ... 16320")
     if dw:
         sources["direwolf.conf"] = dw.describe(cfg.radio_port)
+
+    # CR148: APRS messages and APRS On The Air
+    cfg.aprs_messages = get("aprs", "messages", "yes").lower() in ("yes", "true", "1", "on")
+    cfg.aprs_path = tuple(c.upper() for c in get("aprs", "path", "WIDE2-1").replace(",", " ").split())
+    for c in cfg.aprs_path:
+        if not AX25_CALL_RE.match(c):
+            raise ConfigError(f"[aprs] path: {c!r} is not a call or alias such as WIDE2-1")
+    if len(cfg.aprs_path) > 3:
+        raise ConfigError("[aprs] path: at most 3 entries (WIDE2-1 or WIDE1-1,WIDE2-1)")
+    if has("aprs", "lat") or has("aprs", "lon"):
+        cfg.aprs_lat = num("aprs", "lat", 0.0, float)
+        cfg.aprs_lon = num("aprs", "lon", 0.0, float)
+        if not (-90 <= cfg.aprs_lat <= 90 and -180 <= cfg.aprs_lon <= 180):
+            raise ConfigError("[aprs] lat/lon: degrees, e.g. lat = 48.5641, lon = 16.0789")
+    cfg.aprs_symbol = get("aprs", "symbol", "/-")
+    if len(cfg.aprs_symbol) != 2 or cfg.aprs_symbol[0] not in "/\\0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ":
+        raise ConfigError("[aprs] symbol: two characters, table and code, e.g. /- (house)")
 
     for name, call in (("[station] mycall", cfg.mycall), ("[tinybox] call", cfg.tinybox_call)):
         if not AX25_CALL_RE.match(call):

@@ -2,6 +2,12 @@
 
 ## Unveröffentlicht
 
+- **Client: APRS-Nachrichten und APRS On The Air** (CR148, Client 2026.12.19.6): Nachrichten mit
+  Nummer, Ack und Wiederholung (`prcore/aprsmsg.py`), Nachrichten an das eigene Rufzeichen werden
+  bestätigt und angezeigt. Neue Ansicht *Station › APRS OTA* für aprsota.org: Ping, aktive Ops,
+  Chase mit automatischer Positionsbake (nur nach eigenem Chase/Host), eigener Op, Verlauf.
+  Neuer Abschnitt `[aprs]` in `tbclient.conf`. Lense erkennt den OTA-Bot. MANUAL 3.9.
+- Test `test_tbclient` an den Reiter-Titel „TinyBox Client“ (CR146) angepasst.
 - **Client: APRS-Grafik – Pfeilspitzen passend zur Linienstärke** (CR147, Client 2026.12.19.5).
 - **Client: Titel im Browser-Reiter „TinyBox Client“** (CR146, Client 2026.12.19.4); davor wie bisher
   „(n)“ = ungelesene Mails.

@@ -320,6 +320,11 @@ class WebServer:
                                       str(data.get("to", ""))[:12])
             elif path == "/api/games":             # CR126: {"act": top|close, "arg": game} leaderboards
                 ok = core.games_act(str(data.get("act", "")), str(data.get("arg", ""))[:20])
+            elif path == "/api/ota":               # CR148: {"act", "arg", "text"} APRS On The Air
+                err = core.ota_act(str(data.get("act", ""))[:12], str(data.get("arg", ""))[:12],
+                                   str(data.get("text", ""))[:80])
+                return (200, {"ok": True}, None) if err is None \
+                    else (400, {"ok": False, "error": err}, None)
             elif path == "/api/forecast":          # CR72: {"act": get|close, "loc"}
                 ok = core.forecast_act(str(data.get("act", "")), str(data.get("loc", "")))
             elif path == "/api/prefix":            # CR123: {"act", "arg"} Prefix raten in the board
