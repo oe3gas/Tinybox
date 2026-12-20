@@ -203,6 +203,21 @@ class OtaTests(unittest.TestCase):
         self.hear("No ops on the air. Send HOST to start one.", 2)
         self.assertEqual(self.ota.ops, [])
 
+    def test_cq_list_in_parts(self):
+        """CR158: a long ops list comes as "(1/2) ..." and "(2/2) ..."."""
+        self.ota.command("cq")
+        self.hear("(1/2) M1AFY-7 9W2KEY-12 LU2DGE-10 KR4EOD-7 XE3JCL-15 KE4PIC", 1)
+        self.assertEqual(len(self.ota.ops), 6)
+        self.assertEqual(self.ota.ops_note, "part 1 of 2 so far")
+        self.hear("(2/2) 9W3FAB-9 DB1EPO-5 DL7PJ-15 PD3RON-5", 2)
+        self.assertEqual(self.ota.ops, ["M1AFY-7", "9W2KEY-12", "LU2DGE-10", "KR4EOD-7", "XE3JCL-15", "KE4PIC",
+                                        "9W3FAB-9", "DB1EPO-5", "DL7PJ-15", "PD3RON-5"])
+        self.assertEqual(self.ota.ops_note, "")
+        self.clock.t += 181                                       # a new CQ: parts start over
+        self.ota.command("cq")
+        self.hear("(2/2) OE3XYZ-7", 3)
+        self.assertEqual(self.ota.ops, ["OE3XYZ-7"])
+
     def test_bad_input(self):
         self.assertIn("not a callsign", self.ota.command("chase", "K7ABC!"))
         self.assertEqual(self.ota.command("send", "", "\x07\x1b"), "no text")

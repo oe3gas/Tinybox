@@ -6381,3 +6381,17 @@ Mitgliedschaft 12 h ab Beitritt bzw. letzter Nachricht; APRSIS32 verlängert all
   darunter. Hover hellt auf, Tastaturfokus mit blauem Rahmen, `aria-current` am aktiven Reiter.
 - Handy: die Reiter bleiben in einer Zeile, seitlich wischbar; der aktive wird ins Bild gerückt.
 
+## CR158 – APRS OTA: Ops-Liste in mehreren Teilen (✅ 20.12.2026, Client 2026.12.20.5)
+
+### Fehler (OE3GAS, 20.12.2026)
+
+- Der Bot schickte die Antwort auf CQ in zwei Nachrichten, `(1/2) M1AFY-7 9W2KEY-12 …` und
+  `(2/2) 9W3FAB-9 DB1EPO-5 …`. Wegen der Vorsilbe galt das nicht als Rufzeichenliste – links blieb
+  die alte Liste von 13:50 stehen.
+
+### Umsetzung
+
+- `(k/n)` wird erkannt, die Teile einer CQ-Antwort werden der Reihe nach zusammengesetzt (doppelte
+  Rufzeichen einmal). Schon der erste Teil erneuert die Liste; bis alle da sind, steht im Kopf
+  „part 1 of 2 so far“. Ein neues CQ beginnt von vorn.
+

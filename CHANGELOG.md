@@ -2,6 +2,8 @@
 
 ## Unveröffentlicht
 
+- **Client: APRS OTA – Ops-Liste in Teilen** (CR158, Client 2026.12.20.5): kommt die Antwort auf CQ
+  als `(1/2) …` und `(2/2) …`, wird sie jetzt erkannt und zusammengesetzt.
 - **Client: APRS-Reiter deutlicher** (CR157, Client 2026.12.20.4): Reiter mit Kontur, der aktive
   hervorgehoben, die anderen gedämpft; am Handy in einer Zeile zum Wischen.
 - **Client: ANSRVR-Antworten im Reiter Groups** (CR156, Client 2026.12.20.3): Gruppenliste aus `D`

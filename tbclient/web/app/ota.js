@@ -266,7 +266,8 @@ function renderOta() {                           // CR152: a tab of the APRS pro
   m.classList.toggle("hidden", !showMsg);
   m.textContent = showMsg ? otaMsg : "";
   // ops
-  $("ota-ops-at").textContent = o.ops_at ? "from CQ · " + otaTime(o.ops_at) : "press Refresh ops (CQ)";
+  $("ota-ops-at").textContent = o.ops_at ? "from CQ · " + otaTime(o.ops_at) + (o.ops.length && o.ops_note ? " · " + o.ops_note : "")
+    : "press Refresh ops (CQ)";
   const base = (c) => c.split("-")[0];
   const chasing = new Set(o.chases.filter((c) => c.state !== "timeout").map((c) => base(c.call)));
   const worked = new Set(o.worked.map((w) => base(w.call)));

@@ -48,6 +48,7 @@ class OtaSession:
         self._sent: dict[str, deque] = {}
         self.ops: list[str] = []
         self.ops_at: float | None = None
+        self._cq_parts: dict = {}                  # CR158: parts of a long CQ answer
         self.ops_note = ""
         self.ping: dict | None = None            # {"text", "rf", "at", "gate"}
         # CR149: several chases at once, one per host: call -> {"call", "state", "at",
@@ -207,9 +208,20 @@ class OtaSession:
         elif t.startswith("No ops on the air"):
             self.ops, self.ops_at, self.ops_note = [], now, t
         elif now - self._cq_at < CQ_ANSWER_SEC:
-            calls = t.split()
+            part = re.match(r"^\((\d+)/(\d+)\)\s*(.*)$", t)      # CR158: a long list comes as "(1/2) ..." "(2/2) ..."
+            calls = (part.group(3) if part else t).split()
             if calls and all(_CALL.match(c) for c in calls):
-                self.ops, self.ops_at, self.ops_note = calls, now, ""
+                if part:
+                    k, n = int(part.group(1)), int(part.group(2))
+                    if k == 1 or self._cq_parts.get("n") != n or self._cq_parts.get("at", 0) < self._cq_at:
+                        self._cq_parts = {"n": n, "at": now, "parts": {}}
+                    self._cq_parts["parts"][k] = calls
+                    calls = [c for i in sorted(self._cq_parts["parts"]) for c in self._cq_parts["parts"][i]]
+                    got = len(self._cq_parts["parts"])
+                    note = "" if got >= n else f"part {got} of {n} so far"
+                else:
+                    note = ""
+                self.ops, self.ops_at, self.ops_note = list(dict.fromkeys(calls)), now, note
         return True
 
     def _find(self, call: str) -> str | None:
