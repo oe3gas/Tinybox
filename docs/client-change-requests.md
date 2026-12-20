@@ -6367,3 +6367,17 @@ Mitgliedschaft 12 h ab Beitritt bzw. letzter Nachricht; APRSIS32 verlängert all
   L-Antwort jünger als der eigene Beitritt ist und die Gruppe nicht nennt.
 - Gespeichert in `data/tbclient/aprs.json`.
 
+## CR157 – APRS: Reiter deutlich als Reiter erkennbar (✅ 20.12.2026, Client 2026.12.20.4)
+
+### Wunsch (OE3GAS, 20.12.2026)
+
+- Die Reiter müssen optisch deutlicher als solche erkennbar sein: aktiver Reiter hervorgehoben,
+  nicht aktive gedämpft, alle Reiter mit Konturlinie.
+
+### Umsetzung
+
+- Jeder Reiter mit Kontur und runden oberen Ecken; nicht aktive auf gedämpftem Grund in grauer
+  Schrift, der aktive weiß (bzw. in der Kartenfarbe), fett, mit blauer Oberkante und offen zur Seite
+  darunter. Hover hellt auf, Tastaturfokus mit blauem Rahmen, `aria-current` am aktiven Reiter.
+- Handy: die Reiter bleiben in einer Zeile, seitlich wischbar; der aktive wird ins Bild gerückt.
+

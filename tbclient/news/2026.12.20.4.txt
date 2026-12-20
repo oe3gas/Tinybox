@@ -1,0 +1,2 @@
+- APRS: Reiter deutlicher - Kontur, aktiver hervorgehoben, andere
+  gedaempft; am Handy seitlich wischen (CR157)

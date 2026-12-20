@@ -78,6 +78,8 @@ function aprsSetTab(k) {
   aprsTab = k;
   try { localStorage.setItem("tbc-aprs-tab", k); } catch (e) { /* ok */ }
   renderAprs();
+  const on = document.querySelector("#aprs-tabs .aprs-tab.on");      // CR157: phone - keep it in view
+  if (on && on.scrollIntoView) on.scrollIntoView({ block: "nearest", inline: "nearest" });
 }
 
 // ---------------------------------------------------------------- the skeleton (once)
@@ -501,6 +503,7 @@ function renderAprs() {
   if (!aprsBuilt) buildAprs();
   for (const b of $("aprs-tabs").children) {
     b.classList.toggle("on", b.dataset.tab === aprsTab);
+    if (b.dataset.tab === aprsTab) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
     if (b.dataset.tab === "msgs") b.textContent = "Messages" + (a && a.unread ? ` (${a.unread})` : "");
   }
   for (const [k] of APRS_TABS) $(k === "ota" ? "otaview" : "aprs-p-" + k).classList.toggle("hidden", k !== aprsTab);
