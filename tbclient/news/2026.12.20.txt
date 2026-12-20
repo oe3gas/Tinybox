@@ -1,0 +1,2 @@
+- APRS Groups (ANSRVR): Renew/Renew all mit K (still), Members (? Gruppe),
+  Descriptions (D); "All groups" entfernt (am Server abgeschaltet) (CR154)

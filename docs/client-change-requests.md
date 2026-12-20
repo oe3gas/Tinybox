@@ -6316,3 +6316,25 @@ PTT); die Steuerkonsole zeigt das, der Client nicht. Die Version eines Original-
   „Save transcript“ (`/api/term.txt?ch=n`, die gehaltenen Zeilen des Kanals als Text).
 - „TinyBox terminal“ ist nur noch bei TinyBox-/Peer-Kanälen markiert.
 
+## CR154 – APRS-Gruppen: ANSRVR-Befehle richtiggestellt (✅ 20.12.2026, Client 2026.12.20)
+
+### Wunsch (OE3GAS, 20.12.2026)
+
+- ANSRVR antwortete auf `?` mit „Active Groups Query Disabled“: die möglichen Befehle prüfen und den
+  Gruppen-Reiter anpassen.
+
+### Befehle (Text einer Nachricht an ANSRVR)
+
+`J G` beitreten · `U G` austreten · `CQ G Text` an alle Mitglieder (`CQ G` ohne Text: nur Mitglied
+bleiben) · `K G1 G2 …` still verlängern · `L` meine Gruppen · `? G` Mitgliederzahl · `D` Gruppen mit
+Beschreibung · `D G Text` Beschreibung setzen (Besitzer) · `?` alle Gruppen (am Server abgeschaltet).
+Mitgliedschaft 12 h ab Beitritt bzw. letzter Nachricht; APRSIS32 verlängert alle 8 h.
+
+### Umsetzung
+
+- „Describe“ sendete `D <Gruppe>` (das *setzt* eine Beschreibung) → jetzt „Descriptions (D)“ oben mit `D`.
+- „All groups (?)“ entfernt; je Gruppe „Members“ mit `? <Gruppe>`.
+- „Renew“ sendet `K <Gruppe>` statt `J`; neu „Renew all (K)“ mit allen Gruppen in einer Nachricht
+  (bei mehr als 67 Zeichen auf mehrere aufgeteilt).
+- Offen: Zustellformat der Gruppennachrichten an einer echten Mitschrift prüfen (z. B. APRS Thursday, `CQ HOTG …`).
+

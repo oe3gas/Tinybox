@@ -2,11 +2,15 @@
 
 ## Unveröffentlicht
 
+- **Client: APRS-Gruppen** (CR154, Client 2026.12.20): ANSRVR-Befehle richtiggestellt – „Renew“ und
+  „Renew all“ verlängern still mit `K`, „Members“ fragt `? <Gruppe>`, „Descriptions“ sendet `D`;
+  „All groups (?)“ entfällt (am Server abgeschaltet), das bisherige „Describe“ hätte eine
+  Beschreibung gesetzt.
 - **Client: APRS-Programm** (CR152, Client 2026.12.19.10): *Station › APRS* mit Reitern – Nachrichten
   je Station (Ungelesen, BK-Ton/Popup wie bei Erwähnungen, Queries ?APRSP/S/D/L mit Antwortkarte),
   Stationsliste (nimmt Nachrichten an, Weg, Entfernung, Status, Callbook-Name), Bulletin-Tafel
   (BLN0-9, BLNA-Z, BLN+Gruppe) und eigene Bulletins mit abklingender Wiederholung und Ende,
-  ANSRVR-Gruppen (J/U/CQ/?/L/D), Dienst-Karten (MPAD, EMAIL-2, WHO-IS, SMSGTE, WXBOT, WLNK-1),
+  ANSRVR-Gruppen (J/U/CQ/K/L/D), Dienst-Karten (MPAD, EMAIL-2, WHO-IS, SMSGTE, WXBOT, WLNK-1),
   „My station“ (Position mit QRV-Frequenz, Status, Objekte setzen/löschen) und APRS OTA als Reiter.
   Nichts sendet von selbst; Stand in `data/tbclient/aprs.json`.
 - **Client: Packet terminal** (CR153): eigener Menüpunkt für Verbindungen zu beliebigen Stationen,

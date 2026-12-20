@@ -321,12 +321,13 @@ function renderBln(a) {
 
 // ---------------------------------------------------------------- B: ANSRVR groups
 function buildGroups(p) {
-  const c = aprsCard("ANSRVR groups", "group messages over APRS-IS · membership lasts 12 h, Join again renews it");
+  const c = aprsCard("ANSRVR groups", "group messages over APRS-IS · membership lasts 12 h, Renew (K) keeps it quietly");
   c.append(aprsForm([aprsInput("aprs-grp-name", "Group, e.g. APRSATS", "mono call aprs-grpin", 20)],
     () => aprsPost("join", $("aprs-grp-name").value, "", {}, "aprs-st-grp").then((ok) => { if (ok) $("aprs-grp-name").value = ""; }), "Join"));
   const tools = el("div", "ota-row");
-  tools.append(otaBtn("All groups (?)", "sm", () => aprsPost("groups", "", "", {}, "aprs-st-grp")),
-               otaBtn("My groups (L)", "sm", () => aprsPost("mine", "", "", {}, "aprs-st-grp")),
+  tools.append(otaBtn("My groups (L)", "sm", () => aprsPost("mine", "", "", {}, "aprs-st-grp")),
+               otaBtn("Descriptions (D)", "sm", () => aprsPost("describe", "", "", {}, "aprs-st-grp")),
+               otaBtn("Renew all (K)", "sm", () => aprsPost("keep", "", "", {}, "aprs-st-grp")),
                otaBtn("Conversation with ANSRVR", "sm", () => aprsOpenConv("ANSRVR")));
   c.append(tools, otaStLine("aprs-st-grp"));
   const list = el("div", "aprs-groups");
@@ -338,8 +339,8 @@ function renderGroups(a) {
   const cards = a.groups.map((g) => {
     const c = aprsCard(g.name, g.expires ? `member until ${otaTime(g.expires)}` : "");
     const tools = el("div", "ota-row");
-    tools.append(otaBtn("Renew", "ota-chip", () => aprsPost("join", g.name, "", {}, "aprs-st-grp")),
-                 otaBtn("Describe", "ota-chip", () => aprsPost("describe", g.name, "", {}, "aprs-st-grp")),
+    tools.append(otaBtn("Renew", "ota-chip", () => aprsPost("keep", g.name, "", {}, "aprs-st-grp")),
+                 otaBtn("Members", "ota-chip", () => aprsPost("members", g.name, "", {}, "aprs-st-grp")),
                  otaBtn("Leave", "ota-chip", () => aprsPost("leave", g.name, "", {}, "aprs-st-grp")));
     const ol = el("ol", "ota-msgs");
     ol.replaceChildren(...(g.msgs.length ? g.msgs.map((m) => {

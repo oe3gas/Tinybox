@@ -88,9 +88,22 @@ class AppTests(unittest.TestCase):
         self.assertEqual((g["name"], g["msgs"][0]["call"], g["msgs"][0]["text"]), ("APRSATS", "DL1ABC-7", "ISS pass 20:15"))
         self.app.command("cq", "APRSATS", "QRV", {})
         self.assertTrue(self.sent[-1].startswith(b":ANSRVR   :CQ APRSATS QRV{"))
+        self.app.command("members", "APRSATS", "", {})
+        self.assertTrue(self.sent[-1].startswith(b":ANSRVR   :? APRSATS{"))
+        self.app.command("describe", "", "", {})
+        self.assertTrue(self.sent[-1].startswith(b":ANSRVR   :D{"))
+        self.app.command("join", "HOTG", "", {})
+        self.clock.t += 3600
+        self.assertIsNone(self.app.command("keep", "", "", {}))
+        self.assertTrue(self.sent[-1].startswith(b":ANSRVR   :K APRSATS HOTG{"))
+        self.assertEqual(self.app.groups["HOTG"]["joined_at"], self.clock.t)
+        self.app.command("keep", "HOTG", "", {})
+        self.assertTrue(self.sent[-1].startswith(b":ANSRVR   :K HOTG{"))
+        self.app.command("leave", "HOTG", "", {})
         self.app.command("leave", "APRSATS", "", {})
         self.assertEqual(self.app.groups, {})
         self.assertIn("group name", self.app.command("join", "a b!", "", {}))
+        self.assertIn("no group", self.app.command("keep", "", "", {}))
 
     def test_query_and_answer(self):
         self.assertIsNone(self.app.command("query", "OE3XWJ-10", "?APRSP", {}))

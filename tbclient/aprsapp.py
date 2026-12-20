@@ -24,7 +24,7 @@ QUERY_SEC = 180                 # an answer within this after the query belongs 
 BLN_STEPS = (0, 60, 180, 420, 900, 1800)   # own bulletin: then every 30 min until it ends
 BLN_EVERY = 1800
 BLN_HOURS = (1, 2, 4)
-GROUP_HOURS = 12                # ANSRVR keeps a member 12 h unless renewed (J again)
+GROUP_HOURS = 12                # ANSRVR keeps a member 12 h unless renewed (K, J or CQ)
 _CALL = re.compile(r"^[A-Z0-9]{1,6}(?:-[0-9]{1,2})?$")
 _GROUP = re.compile(r"^[A-Z0-9]{1,20}$")
 _FREQ = re.compile(r"^[0-9]{2,4}\.[0-9]{1,3}$")
@@ -223,7 +223,7 @@ class AprsApp:
                     if b["id"] == arg:
                         b["stopped"] = True
                 return None
-            if act in ("join", "leave", "cq", "groups", "mine", "describe"):
+            if act in ("join", "leave", "cq", "keep", "members", "mine", "describe"):
                 return self._group(act, arg.upper(), text)
         except ValueError as exc:
             return str(exc)
@@ -310,7 +310,8 @@ class AprsApp:
         return None
 
     def _group(self, act: str, group: str, text: str) -> str | None:
-        if act in ("join", "leave", "cq", "describe") and not _GROUP.match(group):
+        """ANSRVR commands. "?" alone (all groups) is switched off on the server, so it is not offered."""
+        if act in ("join", "leave", "cq", "members") and not _GROUP.match(group):
             return "group name: letters and digits"
         now = self.now()
         if act == "join":
@@ -327,12 +328,25 @@ class AprsApp:
             g = self.groups.setdefault(group, {"msgs": []})
             g["joined_at"] = now
             g["msgs"].append({"call": self.msg.mycall, "text": t, "at": now, "own": True})
-        elif act == "groups":
-            self.msg.send("ANSRVR", "?")
+        elif act == "keep":                                     # quiet renewal: K G1 G2 ...
+            names = [group] if group else sorted(self.groups)
+            if not names or not all(_GROUP.match(n) for n in names):
+                return "no group to renew" if not names else "group name: letters and digits"
+            line = "K"
+            for n in names:
+                if len(line) + 1 + len(n) > 67:
+                    self.msg.send("ANSRVR", line)
+                    line = "K"
+                line += " " + n
+            self.msg.send("ANSRVR", line)
+            for n in names:
+                self.groups.setdefault(n, {"msgs": []})["joined_at"] = now
+        elif act == "members":
+            self.msg.send("ANSRVR", f"? {group}")
         elif act == "mine":
             self.msg.send("ANSRVR", "L")
         elif act == "describe":
-            self.msg.send("ANSRVR", f"D {group}")
+            self.msg.send("ANSRVR", "D")
         return None
 
     def tick(self) -> bool:
