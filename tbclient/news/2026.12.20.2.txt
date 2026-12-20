@@ -1,0 +1,2 @@
+- APRS OTA zeigt nur noch das Gespraech mit dem OTA-Bot; andere
+  Nachrichten und Reply im Reiter Messages (CR155)

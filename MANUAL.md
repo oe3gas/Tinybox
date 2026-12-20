@@ -1078,8 +1078,9 @@ peers   = OE3ABC 127.0.0.1:10094   ; Rufzeichen des Clients und sein UDP-Port
 
 Der Client sendet und empfängt APRS-Nachrichten wie ein APRS-Funkgerät: mit Nummer, Bestätigung
 (ack) und Wiederholung nach 30, 60 und 120 s. Nachrichten an das eigene Rufzeichen (auch über ein
-iGate aus dem Internet) bestätigt er von selbst und zeigt sie unter *Station › APRS OTA* bei
-„Other APRS messages“. Dort lassen sich auch Nachrichten an andere Stationen schreiben.
+iGate aus dem Internet) bestätigt er von selbst und zeigt sie unter *Station › APRS › Messages*.
+Der Reiter *APRS OTA* zeigt nur das Gespräch mit dem OTA-Bot; „Reply“ öffnet dort das Gespräch mit
+dem Host unter *Messages*.
 
 **APRS On The Air** (https://aprsota.org/): Ein Spiel mit Aktivierern („Host“) und Jägern
 („Chase“). Ein Bot namens `OTA` im APRS-Internet vermittelt; alles geht als APRS-Nachricht an ihn.

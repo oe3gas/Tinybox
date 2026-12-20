@@ -2,6 +2,8 @@
 
 ## Unveröffentlicht
 
+- **Client: APRS OTA nur mit dem Bot** (CR155, Client 2026.12.20.2): der Reiter zeigt keine anderen
+  APRS-Nachrichten mehr; „Reply“ öffnet das Gespräch mit dem Host unter *Messages*.
 - **Client: APRS-Gruppen** (CR154, Client 2026.12.20): ANSRVR-Befehle richtiggestellt – „Renew“ und
   „Renew all“ verlängern still mit `K`, „Members“ fragt `? <Gruppe>`, „Descriptions“ sendet `D`;
   „All groups (?)“ entfällt (am Server abgeschaltet), das bisherige „Describe“ hätte eine

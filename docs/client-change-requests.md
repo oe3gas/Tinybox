@@ -6338,3 +6338,14 @@ Mitgliedschaft 12 h ab Beitritt bzw. letzter Nachricht; APRSIS32 verlängert all
   (bei mehr als 67 Zeichen auf mehrere aufgeteilt).
 - Offen: Zustellformat der Gruppennachrichten an einer echten Mitschrift prüfen (z. B. APRS Thursday, `CQ HOTG …`).
 
+## CR155 – APRS OTA: nur das Gespräch mit dem Bot (✅ 20.12.2026, Client 2026.12.20.2)
+
+### Wunsch (OE3GAS, 20.12.2026)
+
+- Im Reiter *APRS OTA* keine anderen Nachrichten anzeigen (z. B. ANSRVR-Antworten) – das verwirrt.
+
+### Umsetzung
+
+- Karte „Other APRS messages“ samt Eingabefeld aus dem OTA-Reiter entfernt.
+- „Reply“ (Worked, Gespräch) öffnet das Gespräch mit dem Host im Reiter *Messages* des APRS-Programms.
+

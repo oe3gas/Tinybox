@@ -170,26 +170,7 @@ function buildOta() {
   vf.append(vi, vb);
   vf.onsubmit = (e) => { e.preventDefault(); otaPost("send", "", vi.value, "ota-st-free").then((ok) => { if (ok) vi.value = ""; }); };
   conv.append(vh, vl, vf, otaStLine("ota-st-free"));
-  // other APRS messages to us
-  const oth = el("section", "ota-card");
-  const th = el("div", "ota-ch");
-  th.append(el("h3", "", "Other APRS messages"), el("span", "small muted", "to and from other stations"));
-  const tl = el("ol", "ota-msgs ota-others");
-  tl.id = "ota-others";
-  const tf = el("form", "ota-form");
-  tf.autocomplete = "off";
-  const tc = el("input", "mono call");
-  tc.id = "ota-msg-call"; tc.maxLength = 9; tc.placeholder = "To"; tc.spellcheck = false;
-  tc.setAttribute("aria-label", "To");
-  const tx = el("input", "");
-  tx.id = "ota-msg-text"; tx.maxLength = 67; tx.placeholder = "Text (up to 67 characters)";
-  tx.setAttribute("aria-label", "Text");
-  const tb = el("button", "sm", "Send");
-  tb.type = "submit";
-  tf.append(tc, tx, tb);
-  tf.onsubmit = (e) => { e.preventDefault(); otaPost("msg", tc.value, tx.value, "ota-st-msg").then((ok) => { if (ok) tx.value = ""; }); };
-  oth.append(th, tl, tf, otaStLine("ota-st-msg"));
-  right.append(conv, oth);
+  right.append(conv);
   cols.append(left, right);
 
   const foot = el("p", "small muted ota-foot",
@@ -215,14 +196,10 @@ function cbSpan(call) {
   return t ? el("span", "ota-cb", " " + t) : document.createTextNode("");
 }
 
-// CR150: a direct APRS message to a host or another station
+// CR150: a direct APRS message to a host or another station (CR155: in the Messages tab)
 function otaReply(call) {
-  $("ota-msg-call").value = call;
-  const st = $("ota-st-msg");
-  if (st) { st.className = "ota-st"; st.textContent = `Reply to ${call} - type the text and press Send`; }
-  const t = $("ota-msg-text");
-  t.focus();
-  t.scrollIntoView({ block: "center", behavior: "smooth" });
+  // CR155: the OTA tab shows only the bot; a reply is a normal conversation in "Messages"
+  aprsOpenConv(call);
 }
 
 function otaChase(call, text) {
@@ -384,6 +361,4 @@ function renderOta() {                           // CR152: a tab of the APRS pro
   const atEnd = ml.scrollTop + ml.clientHeight >= ml.scrollHeight - 20;
   ml.replaceChildren(...(o.conv.length ? o.conv.map(otaLine) : [el("li", "ota-m note", "Nothing yet - start with Ping.")]));
   if (atEnd) ml.scrollTop = ml.scrollHeight;
-  $("ota-others").replaceChildren(...(o.others.length ? o.others.map(otaLine)
-    : [el("li", "ota-m note", "No messages to or from other stations yet.")]));
 }
