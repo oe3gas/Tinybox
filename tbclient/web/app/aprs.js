@@ -329,15 +329,61 @@ function buildGroups(p) {
                otaBtn("Descriptions (D)", "sm", () => aprsPost("describe", "", "", {}, "aprs-st-grp")),
                otaBtn("Renew all (K)", "sm", () => aprsPost("keep", "", "", {}, "aprs-st-grp")),
                otaBtn("Conversation with ANSRVR", "sm", () => aprsOpenConv("ANSRVR")));
-  c.append(tools, otaStLine("aprs-st-grp"));
+  const mine = el("div", "small muted aprs-grp-mine");
+  mine.id = "aprs-grp-mine";
+  c.append(tools, otaStLine("aprs-st-grp"), mine);
   const list = el("div", "aprs-groups");
   list.id = "aprs-grp-list";
-  p.append(c, list);
+  // CR156: what ANSRVR answered, sorted into this tab (all of it stays in Messages too)
+  const dir = aprsCard("Groups on ANSRVR", "from Descriptions (D), Members and My groups");
+  const flt = aprsInput("aprs-dir-filter", "Filter, e.g. ISS or EMCOMM", "", 30);
+  flt.oninput = () => renderGroups(S.aprs);
+  const dl = el("ul", "aprs-dir");
+  dl.id = "aprs-dir";
+  dir.append(flt, dl);
+  const log = aprsCard("Answers from ANSRVR", "latest first");
+  const ll = el("ul", "aprs-dir aprs-anslog");
+  ll.id = "aprs-anslog";
+  log.append(ll);
+  p.append(c, list, dir, log);
+}
+
+function renderGroupDir(a) {
+  const mine = a.ansrvr || {};
+  $("aprs-grp-mine").textContent = mine.mine_at
+    ? "ANSRVR, " + otaTime(mine.mine_at) + ": " + (mine.mine.length ? "member of " + mine.mine.join(", ") : "no memberships")
+    : "";
+  const q = ($("aprs-dir-filter").value || "").trim().toUpperCase();
+  const joined = new Set(a.groups.map((g) => g.name));
+  const rows = a.directory.filter((e) => !q || (e.name + " " + (e.desc || "") + " " + (e.owner || "")).toUpperCase().includes(q))
+    .map((e) => {
+      const li = el("li", "aprs-dir-row");
+      const t = el("div", "");
+      t.append(el("b", "mono", e.name), el("span", "muted", e.members != null ? ` (${e.members})` : ""),
+               el("span", "", e.desc ? " " + e.desc : ""), el("span", "small muted", e.owner ? " · Own: " + e.owner : ""));
+      const b = el("div", "ota-row");
+      if (joined.has(e.name)) b.append(el("span", "small ota-ok", "joined"));
+      else b.append(otaBtn("Join", "ota-chip", () => aprsPost("join", e.name, "", {}, "aprs-st-grp")));
+      b.append(otaBtn("Members", "ota-chip", () => aprsPost("members", e.name, "", {}, "aprs-st-grp")));
+      li.append(t, b);
+      return li;
+    });
+  $("aprs-dir").replaceChildren(...(rows.length ? rows
+    : [el("li", "small muted", a.directory.length ? "No group matches the filter." : "Nothing yet - press Descriptions (D).")]));
+  const log = (mine.log || []).slice().reverse();
+  $("aprs-anslog").replaceChildren(...(log.length ? log.map((l) => {
+    const li = el("li", "aprs-dir-row");
+    li.append(el("span", "mono", l.text), el("span", "small muted", otaTime(l.at)));
+    return li;
+  }) : [el("li", "small muted", "No answer yet.")]));
 }
 
 function renderGroups(a) {
   const cards = a.groups.map((g) => {
-    const c = aprsCard(g.name, g.expires ? `member until ${otaTime(g.expires)}` : "");
+    const an = a.ansrvr || {};
+    const notListed = an.mine_at && g.joined_at && an.mine_at > g.joined_at && !an.mine.includes(g.name);
+    const c = aprsCard(g.name, notListed ? "not a member according to ANSRVR (L) - Join again"
+      : (g.expires ? `member until ${otaTime(g.expires)}` : "") + (g.confirmed ? " · confirmed by ANSRVR" : ""));
     const tools = el("div", "ota-row");
     tools.append(otaBtn("Renew", "ota-chip", () => aprsPost("keep", g.name, "", {}, "aprs-st-grp")),
                  otaBtn("Members", "ota-chip", () => aprsPost("members", g.name, "", {}, "aprs-st-grp")),
@@ -359,6 +405,7 @@ function renderGroups(a) {
     ? [document.activeElement.id, document.activeElement.value] : null;
   list.replaceChildren(...(cards.length ? cards : [el("p", "small muted", "Not in a group yet - join one above.")]));
   if (focus && $(focus[0])) { $(focus[0]).value = focus[1]; $(focus[0]).focus(); }
+  renderGroupDir(a);
 }
 
 // ---------------------------------------------------------------- E: services

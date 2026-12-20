@@ -1,0 +1,2 @@
+- APRS Groups: Antworten von ANSRVR auch im Reiter Groups -
+  Gruppenliste (D, Mitglieder, Besitzer), meine Gruppen (L), Antworten (CR156)

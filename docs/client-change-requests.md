@@ -6349,3 +6349,21 @@ Mitgliedschaft 12 h ab Beitritt bzw. letzter Nachricht; APRSIS32 verlängert all
 - Karte „Other APRS messages“ samt Eingabefeld aus dem OTA-Reiter entfernt.
 - „Reply“ (Worked, Gespräch) öffnet das Gespräch mit dem Host im Reiter *Messages* des APRS-Programms.
 
+## CR156 – APRS-Gruppen: Antworten von ANSRVR im Reiter Groups (✅ 20.12.2026, Client 2026.12.20.3)
+
+### Wunsch (OE3GAS, 20.12.2026)
+
+- Die Antworten von ANSRVR erscheinen nur unter *Messages*. Alle Nachrichten gehören dorthin, sie
+  müssen aber auch thematisch zugeordnet werden – hier dem Reiter *Groups*.
+
+### Umsetzung
+
+- Antworten von ANSRVR bleiben im Gespräch unter *Messages* und werden zusätzlich ausgewertet:
+  `NAME(3) Beschreibung Own:CALL` (D, auch mit „Own:“ in einer eigenen Nachricht), `14 Members In NAME`,
+  `Member Of A(15) B(9)` / `No Memberships` (L), `Now Monitoring NAME` (Beitritt bestätigt).
+- Reiter *Groups*: Karte „Groups on ANSRVR“ (Name, Mitglieder, Beschreibung, Besitzer, Filter,
+  Join/Members), Zeile „ANSRVR, hh:mm: member of …“, Karte „Answers from ANSRVR“ (letzte 15).
+- Gruppenkarte: „confirmed by ANSRVR“ bzw. „not a member according to ANSRVR (L)“, wenn die
+  L-Antwort jünger als der eigene Beitritt ist und die Gruppe nicht nennt.
+- Gespeichert in `data/tbclient/aprs.json`.
+

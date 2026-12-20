@@ -105,6 +105,39 @@ class AppTests(unittest.TestCase):
         self.assertIn("group name", self.app.command("join", "a b!", "", {}))
         self.assertIn("no group", self.app.command("keep", "", "", {}))
 
+    def ans(self, text):
+        self.n = getattr(self, "n", 0) + 1
+        self.app.message_to_us(self.m.heard("OE3XLR", b"}ANSRVR>APRS,TCPIP,OE3XLR*::OE3GAS-10:" + text.encode()
+                                            + b"{" + str(self.n).encode()))
+
+    def test_ansrvr_answers_go_to_groups(self):
+        """CR156: ANSRVR's answers are sorted into the Groups tab."""
+        self.ans("NETTEL(1) EmComm Group by W4MSI & KO4YES Own:W4MSI-14")
+        self.ans("LOUNGE(1) <Description> Own:EA7LQE-7")
+        self.ans("BIGGRP(2) a very long description that ANSRVR splits")
+        self.ans("Own:K7XYG-7")
+        self.ans("14 Members In APRSATS")
+        snap = self.app.snapshot()
+        d = {e["name"]: e for e in snap["directory"]}
+        self.assertEqual((d["NETTEL"]["members"], d["NETTEL"]["owner"], d["NETTEL"]["desc"]),
+                         (1, "W4MSI-14", "EmComm Group by W4MSI & KO4YES"))
+        self.assertNotIn("desc", d["LOUNGE"])
+        self.assertEqual(d["BIGGRP"]["owner"], "K7XYG-7")
+        self.assertEqual(d["APRSATS"]["members"], 14)
+        self.ans("No Memberships")
+        self.assertEqual(self.app.snapshot()["ansrvr"]["mine"], [])
+        self.ans("Member Of APRSIS32(15) ISS(9)")
+        snap = self.app.snapshot()
+        self.assertEqual(snap["ansrvr"]["mine"], ["APRSIS32", "ISS"])
+        self.assertEqual({e["name"]: e["members"] for e in snap["directory"]}["ISS"], 9)
+        self.ans("Now Monitoring HOTG")
+        self.assertIsNotNone(self.app.snapshot()["groups"][0]["confirmed"])
+        self.assertEqual(len(self.app.snapshot()["ansrvr"]["log"]), 8)
+        app2 = AprsApp(self.m, lambda i: None, lambda: HOME, "/-", now=self.clock)
+        app2.load(self.app.dump())
+        self.assertIn("NETTEL", app2.directory)
+        self.assertEqual(app2.ansrvr["mine"], ["APRSIS32", "ISS"])
+
     def test_query_and_answer(self):
         self.assertIsNone(self.app.command("query", "OE3XWJ-10", "?APRSP", {}))
         self.assertEqual(self.sent[-1], b":OE3XWJ-10:?APRSP")              # no number for a query

@@ -102,6 +102,9 @@ class AprsApp:
         self.bulletins: dict[str, dict] = {}       # "SRC>BLN1" -> {src, to, kind, group, line, text, first, last, n}
         self.own_bln: list[dict] = []              # {to, text, start, until, next, sent, stopped}
         self.groups: dict[str, dict] = {}          # ANSRVR: name -> {joined_at, msgs: [...]}
+        self.directory: dict[str, dict] = {}       # CR156: groups ANSRVR told us of (D, ?, L): name -> {members, desc, owner, at}
+        self.ansrvr: dict = {}                     # CR156: last answers {mine: [...]|None, mine_at, log: [...]}
+        self._dir_last = ""                        # a description too long for one message: "Own:" follows alone
         self.queries: dict[str, dict] = {}         # call -> {q, at, answer}
         self.objects: dict[str, dict] = {}         # own objects: name -> {lat, lon, sym, comment, alive, at}
         self.read_at: dict[str, float] = {}        # conversation -> read until
@@ -175,11 +178,68 @@ class AprsApp:
         q = self.queries.get(m.src)
         if q and not q.get("answer") and now - q["at"] < QUERY_SEC:
             q["answer"] = {"kind": "message", "text": m.text, "at": now}
+        if m.src.upper() == "ANSRVR":
+            self._ansrvr_answer(m.text, now)
         g = re.match(r"^CQ\s+([A-Z0-9]{1,20})\s+(.*)$", m.text, re.I)
         if g and g.group(1).upper() in self.groups:
             grp = self.groups[g.group(1).upper()]
             grp.setdefault("msgs", []).append({"call": m.src, "text": _clean(g.group(2), 67), "at": now})
             del grp["msgs"][:-100]
+
+    def _ansrvr_answer(self, text: str, now: float) -> None:
+        """CR156: sort ANSRVR's answers into the Groups tab (they stay in Messages too).
+        Known forms: "NAME(3) description Own:CALL" (D), "Own:CALL" (rest of a long one),
+        "14 Members In NAME" (? NAME), "Member Of A(15) B(9)" / "No Memberships" (L),
+        "Now Monitoring NAME" (J/CQ), "Active Groups Query Disabled" (?)."""
+        t = _clean(text, 200).strip()
+        log = self.ansrvr.setdefault("log", [])
+        log.append({"text": t, "at": now})
+        del log[:-30]
+        d = re.match(r"^([A-Z0-9]{1,20})\((\d+)\)\s*(.*?)\s*(?:Own:\s*([A-Z0-9/-]{3,12}))?$", t, re.I)
+        if d and not t.lower().startswith("member of"):
+            name = d.group(1).upper()
+            desc = d.group(3).strip()
+            e = self.directory.setdefault(name, {})
+            e.update({"members": int(d.group(2)), "at": now})
+            if desc and desc != "<Description>":
+                e["desc"] = desc[:80]
+            if d.group(4):
+                e["owner"] = d.group(4).upper()
+            self._dir_last = "" if d.group(4) else name
+            self._trim_directory()
+            return
+        o = re.match(r"^Own:\s*([A-Z0-9/-]{3,12})$", t, re.I)
+        if o:
+            if self._dir_last in self.directory:
+                self.directory[self._dir_last]["owner"] = o.group(1).upper()
+            self._dir_last = ""
+            return
+        self._dir_last = ""
+        c = re.match(r"^(\d+)\s+Members?\s+In\s+([A-Z0-9]{1,20})", t, re.I)
+        if c:
+            self.directory.setdefault(c.group(2).upper(), {}).update({"members": int(c.group(1)), "at": now})
+            self._trim_directory()
+            return
+        if re.match(r"^No\s+Memberships", t, re.I):
+            self.ansrvr["mine"], self.ansrvr["mine_at"] = [], now
+            return
+        mo = re.match(r"^Member\s+Of\s+(.*)$", t, re.I)
+        if mo:
+            mine = []
+            for name, n in re.findall(r"([A-Z0-9]{1,20})\((\d+)\)", mo.group(1), re.I):
+                mine.append(name.upper())
+                self.directory.setdefault(name.upper(), {}).update({"members": int(n), "at": now})
+            self.ansrvr["mine"], self.ansrvr["mine_at"] = mine, now
+            self._trim_directory()
+            return
+        j = re.match(r"^Now\s+Monitoring\s+([A-Z0-9]{1,20})", t, re.I)
+        if j:
+            g = self.groups.setdefault(j.group(1).upper(), {"msgs": []})
+            g["joined_at"], g["confirmed"] = g.get("joined_at") or now, now
+
+    def _trim_directory(self) -> None:
+        while len(self.directory) > 300:
+            del self.directory[min(self.directory, key=lambda k: self.directory[k].get("at", 0))]
 
     # --- commands from the GUI ---------------------------------------------------------
     def command(self, act: str, arg: str, text: str, extra: dict) -> str | None:
@@ -394,7 +454,11 @@ class AprsApp:
             "own_bln": [{**b, "left": max(0, round(b["until"] - now))} for b in self.own_bln],
             "groups": [{"name": n, "joined_at": g.get("joined_at"),
                         "expires": (g["joined_at"] + GROUP_HOURS * 3600) if g.get("joined_at") else None,
+                        "confirmed": g.get("confirmed"),
                         "msgs": g.get("msgs", [])[-50:]} for n, g in sorted(self.groups.items())],
+            "directory": [{"name": n, **e} for n, e in sorted(self.directory.items())],
+            "ansrvr": {"mine": self.ansrvr.get("mine"), "mine_at": self.ansrvr.get("mine_at"),
+                       "log": self.ansrvr.get("log", [])[-15:]},
             "queries": self.queries, "query_names": QUERIES,
             "objects": self.objects, "obj_symbols": OBJ_SYMBOLS, "own": self.own,
             "services": SERVICES, "bln_hours": BLN_HOURS,
@@ -404,7 +468,7 @@ class AprsApp:
     # --- keep over a restart -----------------------------------------------------------
     def dump(self) -> dict:
         return {"v": 1, "stations": self.stations, "bulletins": self.bulletins, "own_bln": self.own_bln,
-                "groups": self.groups, "objects": self.objects, "read_at": self.read_at, "own": self.own}
+                "groups": self.groups, "directory": self.directory, "ansrvr": self.ansrvr, "objects": self.objects, "read_at": self.read_at, "own": self.own}
 
     def load(self, d) -> None:
         if not isinstance(d, dict) or d.get("v") != 1:
@@ -416,6 +480,8 @@ class AprsApp:
         for b in self.own_bln:                    # nothing goes on by itself after a restart
             b["stopped"] = True
         self.groups = {k: v for k, v in dct("groups").items() if isinstance(v, dict) and _GROUP.match(k)}
+        self.directory = {k: v for k, v in dct("directory").items() if isinstance(v, dict) and _GROUP.match(k)}
+        self.ansrvr = dct("ansrvr")
         self.objects = {k: v for k, v in dct("objects").items() if isinstance(v, dict)}
         self.read_at = {k: v for k, v in dct("read_at").items() if isinstance(v, (int, float))}
         self.own = dct("own")

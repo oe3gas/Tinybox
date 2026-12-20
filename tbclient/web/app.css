@@ -1257,6 +1257,11 @@ button.ct-fold { padding: 2px 10px; font-size: 14px; line-height: 1.2; }
 .aprs-qsel { font-size: 12px; margin-left: 4px; max-width: 120px; }
 .aprs-bln { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: 14px; }
 .aprs-blntext { font-family: ui-monospace, Consolas, monospace; overflow-wrap: anywhere; }
+.aprs-dir { list-style: none; margin: 8px 0 0; padding: 0; max-height: 360px; overflow-y: auto; }
+.aprs-anslog { max-height: 240px; }
+.aprs-dir-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 6px 2px; border-top: 1px solid var(--line, #e3e7ee); }
+.aprs-dir-row:first-child { border-top: 0; }
+.aprs-grp-mine { margin-top: 6px; }
 .aprs-groups, .aprs-services { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; }
 .aprs-svcmsgs { max-height: 200px; }
 #nav-ota .cnt, #nav-aprs-n { margin-left: auto; }
